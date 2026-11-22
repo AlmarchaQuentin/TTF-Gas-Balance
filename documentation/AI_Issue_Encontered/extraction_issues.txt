@@ -1,0 +1,98 @@
+TTF GAS BALANCE - EXTRACTION - ISSUES ENCOUNTERED
+Date: 2026-11-03
+Format:  PROBLEM  ->  SOLUTION  (impact)
+
+
+--- DATA AVAILABILITY -------------------------------------------------------
+
+1. ENTSOG API only keeps the last 5 years (data from 2021-01-01).
+   -> 2016-2020 taken from the ENTSOG archive files ("All TSOs per calendar year").
+   (ENTSOG columns start 2015-12-31. Nothing usable before: no 2015 file, and the
+    GTS 2013-2014 archive has no physical flows, only 46 days of allocations.)
+
+2. No onshore/offshore production split on ENTSOG (no Den Helder, Uithuizen,
+   Callantsoog or Groningen points - only one "Production (NL)" total).
+   -> Daily total split with the NLOG monthly production per field (new source,
+      not in the doc; each field tagged land/sea).
+   (NLOG is published up to Aug-2026: Sep to Nov 2026 use the Aug share.)
+
+3. Linepack and Shrinkage are not published as history.
+   - ENTSOG: no "Linepack" indicator, no /balancingData endpoint (API manual v3.0).
+   - GTS Dataport: Power BI dashboard, last 31 days only, no download or API.
+   - GTS yearly "gasbalans" files: no linepack, no own use.
+   -> system_balancing gives Entry_Total, Exit_Total and their difference
+      Residual = Linepack_Change + Shrinkage + UIG. Split to do in transformation.
+   (Shrinkage, Linepack_Change, UIG columns are empty.)
+
+4. Before 2022-07-01 GTS publishes industry + power plants as ONE figure.
+   -> "Industrial" (excl. power) starts 2022-07-01.
+      "Industrial_incl_Power" covers the full history.
+   (Transformation: Industrial = Industrial_incl_Power - GasToPower before 2022-07.)
+   Checked: the derived Industrial is continuous at the switch (Jun-22 246, Jul-22 235 GWh/d).
+   The daily drop on 2022-07-01 was a fall in gas-to-power, not a definition change.
+
+5. GasToPower (ENTSO-E / 58%) was 6-16% BELOW the metered gas to power plants
+   on ENTSOG (2022-2026, daily correlation 0.99, implied efficiency 0.509).
+   Likely cause: CHP plants also burn gas for heat.
+   -> GasToPower = metered from 2022-07-01; before that ENTSO-E / 12 monthly
+      factors (0.486-0.535) calibrated on the metered period. Column
+      "GasToPower_source" = metered / estimated.
+   (Method: documentation/gas_to_power_efficiency.md. Departs from the doc's flat value.)
+
+6. Different start dates per source -> empty cells before each start:
+   AGSI 2011-01-01 | ALSI 2012-01-01 | ENTSO-E 2015-01-01 | ENTSOG 2015-12-31.
+
+
+--- DATA QUALITY ------------------------------------------------------------
+
+7. Missing days in the ENTSOG archive:
+   GTS 2019-12-31 | BBL 2019-11-26/27/28, 2019-12-01, 2019-12-31.
+   -> Left empty (to fill in transformation).
+
+8. The 2020 archive file has no Dutch storage points (except Zuidwending) and no Gate.
+   -> No impact on storage/LNG (taken from AGSI/ALSI).
+   (system_balancing residual is empty for 2020.)
+
+9. Obvious errors in the source data (kept as they are, raw extraction).
+   Examples: Zelzate entry 2022-01-01 = 4,463 GWh (normal ~330);
+             industrial 2016-04-13 = 79 GWh (normal ~500);
+             industrial 2020-01-15 = 268 GWh (normal ~670).
+   (The two industrial days give a NEGATIVE derived Industrial: -115 and -73.)
+   -> To clean in transformation (big residual values point to these days).
+
+10. BBL (UK) data at Julianadorp is incomplete (stops 2018 for GTS, 2021 for BBL).
+    -> UK flows taken at the other end of BBL: Bacton entry (import) / exit (export).
+
+
+--- TECHNICAL ---------------------------------------------------------------
+
+11. Double counting risk: virtual points (VIP ..., since 2020) repeat the flows of
+    the physical points; ENTSOG /aggregatedData also adds them together.
+    -> Only physical points used.
+    (Check: all entries - all exits = 0.1% on average, +-2% day to day -> OK.)
+
+12. ENTSOG server: frequent 502 errors, 60 s timeout, and a comma list of
+    operators returns nothing.
+    -> Retries, half-month requests, one operator per request.
+
+13. Archive files are not consistent between years:
+    numbers written "93.698.000.000.000" (2016-19) vs "93698000.00" (2020),
+    2019 file not UTF-8, column names change, times in UTC.
+    -> Handled in common.py (read every format, times converted to gas day).
+
+14. GIE (AGSI/ALSI) sometimes answers a page with NO data (and last_page=1),
+    seen at page 18 -> history cut at 2012-11-15 (storage, then LNG).
+    -> Empty pages are retried with a pause; the run stops with an error
+       if a page stays empty (no silent cut). Fixed.
+
+15. Notebook text garbled ("Storage â€“ extraction").
+    Cause: "jupyter execute" on Windows reads the file as cp1252 but writes UTF-8,
+    so every run adds one layer of garbage.
+    -> Notebook text is now plain ASCII, and notebooks are run with a UTF-8 reader.
+    (Safe to run from VS Code. Avoid the "jupyter execute" command, or set PYTHONUTF8=1.)
+
+16. Some GTS points changed name over time; two renames overlap in time
+    (Nuttermoor Renato "H-1" and "H1 and H4": 63 days in 2021 and 2023).
+    -> Checked with the network balance: keeping both gives the normal residual
+       (dropping one makes it worse) -> no double counting. Both kept.
+    Epe Essent -> Epe Innogy (2017): never reported on the same day -> clean rename.

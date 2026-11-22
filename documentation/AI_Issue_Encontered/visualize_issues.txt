@@ -1,0 +1,40 @@
+TTF GAS BALANCE - VISUALIZE - ISSUES ENCOUNTERED
+Date: 2026-11-03
+Format:  PROBLEM  ->  SOLUTION  (impact)
+
+
+1. "Front half / back half" can mean several things.
+   -> Implemented as half-month: FH = days 1-15, BH = day 16 to month end
+      (view "Half-month", rows "Mar 2022 · FH" / "Mar 2022 · BH").
+   (Easy to change if another split is wanted.)
+
+2. 19 columns (23 with the section totals) did not fit on a 1366 px screen
+   (headers clipped: "Withdrawa", "Shrinkage", "Residual", "STOCK").
+   -> Below 1600 px: short labels (Withdr., Inject., Shrink., G2P...),
+      tighter padding, one sub-header for System Balancing.
+      "Withdrawal" switches to "Withdr." below 2000 px.
+   (Checked at 1366x768 and 1920x1080: all columns visible.)
+
+2b. Yearly / quarterly totals in GWh (e.g. 7,561,108) were too wide.
+    -> Total mode shows TWh (1 decimal) in the Quarter and Year views.
+
+3. Partial periods (e.g. current month, current week) gave misleading averages.
+   -> Tagged in amber "n/N d" in the timeline column.
+
+4. Bookmark link without heatmap setting opened with heatmap Off (bug).
+   -> Fixed.
+
+5. Date pickers show the format of the browser / Windows locale
+   (e.g. 08/03/2026 = 3 Aug 2026 on a US locale). Not changeable in HTML.
+   (Range buttons 1M...All avoid typing dates.)
+
+6. 2020 stands out in the Year view (UIG +30,943 GWh): known data limit
+   (no GTS storage data in 2020, AGSI used). See transformation_issues.txt #2.
+
+7. dashboard_template.html was found deleted (after 20:29). build_dashboard.py needs it.
+   -> Restored exactly from the last generated gas_balance_dashboard.html
+      (embedded data replaced by the __DATA__ placeholder). Keep both files.
+
+8. Shrinkage and Linepack change are not published (always empty / 0).
+   -> Removed from the viewer. System Balancing shows only UIG
+      (UIG = Supply Total + Storage Net - Demand Total).

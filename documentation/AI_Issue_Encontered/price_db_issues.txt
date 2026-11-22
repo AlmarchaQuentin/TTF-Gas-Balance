@@ -1,0 +1,145 @@
+TTF PRICES - DATABASE - ISSUES ENCOUNTERED
+Date: 2026-11-14
+Format:  PROBLEM  ->  SOLUTION  (impact)
+
+
+1. The script that built data/data/clean/ is not on this PC (files copied in
+   on 2026-11-14 from the Bloomberg PC).
+   -> The DB is built from the clean CSVs (build_price_db.py).
+   (Refresh = new clean build on the Bloomberg PC, copy, re-run the script.)
+
+2. The raw files have 2026-11-13 (114 series + 133 contract prints), but the
+   clean layer stops at 2026-11-12.
+   -> Kept the clean cut-off (that day looked incomplete: 21 series missing).
+   (Last date in the DB = 2026-11-12.)
+
+3. Generic futures M01..M61 have no rows in fact_price. They are stored as a
+   day -> contract map.
+   -> View v_futures_generic and tp.generic(). Identical to the Bloomberg TZT
+      series on 100% of days.
+   (60 generic days are empty because their contract price is flagged.)
+
+4. "Best" OTC source: the old notebook (ttf_data_spliced.csv) put the source
+   with the most history first. The clean layer puts BCFV first, then OECM.
+   -> DB follows the clean layer (BCFV first, valid prices only). Each row
+      says which source was used. tp.otc(source="OECM") gives one source only.
+   (vs spliced CSV: DA differs on 2,012 days, median 0.20 EUR/MWh.)
+
+5. Bloomberg tickers reuse years: live contracts have a 1-digit year
+   (TZTH1 = Mar-2031, not 2021), expired ones 2 digits (TZTF21).
+   -> Use instrument_id TTF_FUT_YYYY_MM or tp.contract("YYYY-MM").
+
+6. 2014-03-03 (Monday after the Crimea annexation): 6 futures flagged "spike",
+   but neighbouring months that moved the same way are not flagged.
+   It may be a real move.
+   -> Kept the flag (clean-layer rule), not changed by hand.
+   (M1 is empty that day with valid_only=True; valid_only=False returns 25.28.)
+
+7. Spot OTC tenors (DA, WKND, BOW, WKAH, BOM) have no delivery dates.
+   -> Left NULL. They roll with the trade date.
+
+8. OTC curve tenors roll (WIN01 = next winter not yet started), so a series
+   mixes different delivery periods.
+   -> delivery_start / delivery_end kept on every row. tp.strip() gives a
+      fixed period (MWh-weighted months). Win-27 strip 62.441 vs OTC 62.440.
+
+9. SQLite has no real BOOLEAN or DATE types: they are stored as 0/1 and as
+   'YYYY-MM-DD' text.
+   -> ISO text sorts and compares correctly in SQL. ttf_prices.py converts
+      flags back to True/False. On Azure SQL / PostgreSQL they are real types.
+
+10. A full refresh (delete + insert) grows the SQLite file.
+    -> VACUUM after each build (122 MB with the curve table; 2 runs = same size).
+
+
+CLEAN CURVE TABLE (ttf_curve_daily) - added 2026-11-14
+
+11. Futures generics and OTC tenors roll differently: generic M01 moves to
+    the next contract after expiry (2 days before month end), while OTC M1
+    is always the next calendar month.
+    -> The table uses the calendar rule for every family (M, Q, S, Y). Each
+       cell = futures if that contract still trades, else OTC.
+    (e.g. 2022-08-31: M1 = Sep-22 = 230.44 (OTC); generic M01 = Oct-22 = 239.91)
+
+12. Mixing futures and OTC could create jumps in a column.
+    -> Checked: same delivery period, same day, median difference 0.00
+       EUR/MWh, 99th percentile < 1.1. Daily moves on switch days are no
+       bigger than on normal days. The source of each cell is in
+       ttf_curve_daily_source.
+
+13. 69 days have OTC prices but no futures (25 Dec, 1 Jan, Good Friday,
+    1 May...): exchange holidays, 63% of their prices repeat the day before.
+    -> Left out of the table (rows = ICE Endex trading days, 5,479).
+    (Their prices are still in fact_price / tp.otc().)
+
+14. Seasons: first built as one sequence S1..Sn (summer and winter in turn),
+    so S1 was sometimes a summer and sometimes a winter.
+    -> Changed at the user's request: separate WIN1, SUM1, WIN2, SUM2
+       (n-th winter / summer not yet started, same rule as the OTC brokers).
+       Delivery = OTC WIN/SUM on 100% of 17,927 days.
+
+15. First version went as far as today's curve (214 columns, up to M133).
+    -> Changed at the user's request: fixed list M1..M24, Q1..Q8,
+       WIN1/SUM1/WIN2/SUM2, Y1..Y2 = 43 columns (TENORS in build_curve_table.py).
+    (M10..M24 start in Oct-2013: no futures that far before, and OTC stops at M9.)
+
+16. BOW (balance of week) is sparse: 15% of days (few clean broker prints).
+    -> Kept as is. No fill.
+
+17. ttf_curve_daily.csv can be open in Excel during a build: Windows locks it
+    and the build crashed (PermissionError).
+    -> The build now prints a WARNING and keeps going (the DB is updated).
+       Close the file and run: python build_curve_table.py
+
+18. User wanted a smaller table: DA, months, quarters, Cal, from 2014-01-01.
+    -> View v_ttf_curve_da_m_q_y_2014 + ttf_curve_da_m_q_y_2014.csv, rebuilt
+       with ttf_curve_daily (SUBSETS in build_curve_table.py). 3,321 days x 35
+       columns, 23 empty cells.
+
+19. DA flagged "peer_deviation" on 12 days since 2014, and several are REAL
+    events: 2018-02-27..03-01 (cold snap, 34 -> 76), 2022-02-24 (invasion,
+    131), 2022-11-01/02 (DA collapse, ~20 / 45). On most of them BCFV and
+    OECM give the same price.
+    -> NOT changed yet (waiting for the user). Possible fix: accept a flagged
+       DA when BCFV and OECM agree.
+    (Today those DA cells are empty: tp.otc("DA", valid_only=False) shows them.)
+
+
+20. User saw "jumps of days" in the tables.
+    -> Normal: rows = trade dates. Since 2014: 1,342 weekend days + 35 exchange
+       holidays (25-26 Dec, 1 Jan, Good Friday, Easter Mon 2024) are absent.
+       No ICE Endex trading day is missing.
+    (For a calendar-day table, e.g. to join the gas balance: needs a fill rule.)
+
+
+CLEANUP + REPLICATION ANALYSIS - 2026-11-14
+
+21. User asked to keep only the 2 curve CSVs in Gas Prices/. This also
+    removes the DB, ttf_prices.py, the build scripts and the Bloomberg data
+    (not downloadable on this PC).
+    -> Asked first. User chose: Recycle Bin (restorable), keep only the 2 CSVs.
+    (No rebuild or new query possible until restored.)
+
+22. Replication test "Q1 = avg(M1, M2, M3)" on the CSV is mostly circular:
+    since 2014, Q1 was built from the monthly futures on 98.4% of days,
+    Q2-Q8 100%, Y1 99.6%, Y2 100%.
+    -> Asked first; user chose CSV only. Notebook says it up front and studies
+       only the gaps > rounding (31 of 32,045 product-days).
+    (Gaps exist only where broker and exchange prices mix: last trading day
+     of a quarter, plus 2014-03-03. No arbitrage shown.)
+
+23. A simple average of the months biases the "fair value" (56-68% of quarter
+    days and 76-100% of calendar days would show a fake gap).
+    -> Notebook uses hours-weighted fair value (Feb 672 h, Mar 743, Oct 745).
+
+24. Broker quarter on 2026-03-31 / 06-30 / 09-30 is 6-12% below ALL 3 of its
+    months (Q4-26 = 64.84 vs months ~72). This looks like a bad BCFV print on
+    the last day before delivery, and the clean layer did not flag it
+    (peer limit 0.15 log).
+    -> Kept in the CSV, shown as an outlier in the notebook.
+
+25. 20 "frozen" days (Easter Monday, UK May bank holidays, 26 Dec): M1..M24
+    identical to the day before (Bloomberg carries the last settlement).
+    -> Harmless for replication (gap 0). Remove them before any returns or
+       volatility study (fake zero returns).
+

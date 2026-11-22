@@ -1,0 +1,29 @@
+TTF GAS BALANCE - STORAGE (SQL) - ISSUES ENCOUNTERED
+Date: 2026-11-03
+Format:  PROBLEM  ->  SOLUTION  (impact)
+
+
+1. The doc says "SQL database" but names no database, and no server or
+   credentials were given.
+   -> SQLite file (pipeline/storage/ttf_gas_balance.db): no server, no install.
+      Tables defined with SQLAlchemy: moving to Azure SQL / PostgreSQL later
+      = change DATABASE_URL only (pyodbc and psycopg2 are already installed).
+
+2. pandas "to_sql(if_exists='replace')" drops the table each time: no primary
+   key, loose types. "append" would duplicate the rows at each run.
+   -> Tables created once with a fixed schema (Date = primary key), then each
+      run deletes and re-inserts all rows in ONE transaction.
+   (Checked: 2 runs in a row -> still 3,959 rows per table, no duplicates.)
+
+3. Shrinkage and Linepack_Change are not published (empty / 0).
+   -> Not stored. ttf_system_balancing_daily holds UIG only (same as the viewer).
+
+4. The cleaning information is one text column (Cleaning_Flag), hard to query.
+   -> Split into ttf_cleaning_log: one row per corrected value
+      (date, column, reason, raw value). 29 rows.
+
+5. The example query in the notebook uses substr() (SQLite / PostgreSQL).
+   SQL Server uses SUBSTRING() or YEAR(). The view itself is standard SQL.
+
+6. Load time stored in UTC (column Loaded_At_UTC) to avoid summer/winter-time
+   ambiguity.
