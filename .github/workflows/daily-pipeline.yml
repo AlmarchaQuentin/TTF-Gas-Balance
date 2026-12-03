@@ -1,0 +1,138 @@
+name: Daily TTF Pipeline & Portal Deploy
+
+on:
+  schedule:
+    # Daily at 06:45 UTC (after GTS, GIE AGSI+/ALSI, and ENTSO-E overnight gas-day settlement)
+    - cron: "45 6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  pipeline-and-publish:
+    name: Extract, Transform, Validate, Model & Publish Portal
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --python 3.12
+
+      - name: Restore latest Medallion state from data-latest Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          mkdir -p data/bronze data/silver data/gold /tmp/release_assets
+          gh release download data-latest --dir /tmp/release_assets --clobber || true
+          if [ -f /tmp/release_assets/bronze_latest.tar.gz ]; then
+            tar -xzf /tmp/release_assets/bronze_latest.tar.gz -C data/bronze
+          fi
+          if [ -f /tmp/release_assets/silver_latest.tar.gz ]; then
+            tar -xzf /tmp/release_assets/silver_latest.tar.gz -C data/silver
+          fi
+          if [ -f /tmp/release_assets/gold_latest.tar.gz ]; then
+            tar -xzf /tmp/release_assets/gold_latest.tar.gz -C data/gold
+          fi
+
+      - name: Run incremental data extraction (7-day lookback)
+        env:
+          GIE_API_KEY: ${{ secrets.GIE_API_KEY }}
+          ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: uv run ttf-gas extract --incremental
+
+      - name: Build Silver Parquet tables and atomic DuckDB warehouse
+        run: uv run ttf-gas transform
+
+      - name: Pandera hard validation gate (mass-balance, schema & freshness)
+        run: uv run ttf-gas validate
+
+      - name: Run 6 quantitative desk models and Morning Brief summary
+        run: uv run ttf-gas model
+
+      - name: Package and upload data-latest GitHub Release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          mkdir -p /tmp/release_out
+          tar -czf /tmp/release_out/bronze_latest.tar.gz -C data/bronze .
+          tar -czf /tmp/release_out/silver_latest.tar.gz -C data/silver .
+          tar -czf /tmp/release_out/gold_latest.tar.gz -C data/gold .
+
+          for f in \
+            data/silver/ttf_balance_daily.parquet \
+            data/silver/ttf_curve_clean.parquet \
+            data/silver/ttf_spreads_fixed.parquet \
+            data/silver/ttf_cleaning_log.parquet \
+            data/gold/ttf_desk.duckdb \
+            data/gold/desk_brief_latest.json; do
+            if [ -f "$f" ]; then
+              cp "$f" /tmp/release_out/
+            fi
+          done
+
+          if ! gh release view data-latest >/dev/null 2>&1; then
+            gh release create data-latest \
+              --title "TTF Gas Desk — Latest Medallion Dataset (Zstd Parquet & DuckDB)" \
+              --notes "Automated nightly release of Pandera-verified Bronze/Silver/Gold Parquet tables and DuckDB analytical warehouse."
+          fi
+
+          gh release upload data-latest /tmp/release_out/* --clobber
+
+      - name: Set up Quarto (with built-in Typst PDF engine)
+        uses: quarto-dev/quarto-actions/setup@v2
+
+      - name: Build static Quarto portal and 1-page Typst Morning Brief PDF
+        run: uv run ttf-gas build-site
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact (site/_site)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/_site
+
+      - name: Deploy portal to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Monthly 60-day schedule keepalive commit (day 1 of month)
+        if: ${{ github.ref == 'refs/heads/main' }}
+        shell: bash
+        run: |
+          DAY=$(date -u +%d)
+          if [ "${DAY}" = "01" ] && [ -f site/_site/status.json ]; then
+            cp site/_site/status.json site/status.json
+            if ! git diff --quiet -- site/status.json || [ -n "$(git ls-files --others --exclude-standard site/status.json)" ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add site/status.json
+              git commit -m "chore(portal): update monthly status.json keepalive [skip ci]"
+              git push
+            fi
+          fi

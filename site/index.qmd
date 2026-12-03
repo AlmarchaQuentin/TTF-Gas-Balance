@@ -1,0 +1,172 @@
+---
+title: "TTF Gas Desk — Executive Overview"
+pagetitle: "Executive Desk Overview · TTF Gas Desk"
+---
+
+```{=html}
+<section class="desk-hero">
+  <div>
+    <div class="desk-kicker">European Natural Gas · Physical Balance &amp; Quantitative Desk</div>
+    <h1>TTF Gas Desk — Executive Overview</h1>
+    <p>
+      Daily Dutch physical gas balance (ENTSOG / GIE AGSI+ &amp; ALSI / ENTSO-E), roll-free
+      fixed-delivery TTF forward curve analytics, and six open-source quantitative desk models
+      verified by Pandera mass-balance gates.
+    </p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill accent" id="home-status-pill">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="home-status-text">Loading desk telemetry…</span>
+    </span>
+    <div class="btn-row">
+      <a class="desk-btn primary" href="balance/index.html">Open Balance Heatmap</a>
+      <a class="desk-btn" href="models/index.html">Explore 6 Desk Models</a>
+      <a class="desk-btn" href="brief/index.html">Morning Brief</a>
+      <a class="desk-btn" href="brief/morning_brief.pdf" target="_blank" rel="noopener">1-Page PDF ↓</a>
+    </div>
+  </div>
+</section>
+
+<section class="kpi-strip" id="home-kpi-strip" aria-label="Live desk KPIs">
+  <article class="kpi-card">
+    <div class="kpi-label">TTF Front Month (M1)</div>
+    <div class="kpi-value">—</div>
+    <div class="kpi-sub">Loading desk_brief_latest.json…</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">Fixed Win-Sum Spread</div>
+    <div class="kpi-value">—</div>
+    <div class="kpi-sub">MWh-weighted roll-free strip</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">NL AGSI Storage Fill</div>
+    <div class="kpi-value">—</div>
+    <div class="kpi-sub">Dutch 5-facility stock</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">NL LNG Sendout</div>
+    <div class="kpi-value">—</div>
+    <div class="kpi-sub">Gate + EemsEnergy</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">GTS Net Storage Flow</div>
+    <div class="kpi-value">—</div>
+    <div class="kpi-sub">+ withdrawal / - injection</div>
+  </article>
+</section>
+
+<div class="section-title">
+  <span>Desk Modules &amp; Research Surfaces</span>
+  <span class="meta">Zero-Cold-Start Static Portal · $0/mo Open-Source Stack</span>
+</div>
+
+<section class="grid-3">
+  <article class="desk-card">
+    <div class="desk-kicker">01 · Physical Flows</div>
+    <h2>Interactive Balance Heatmap</h2>
+    <p style="color: var(--ink-2); margin-top: 0;">
+      20-column daily/weekly/half-month/monthly/yearly physical balance grid powered by decoupled
+      <code>balance.json</code>, with NL-GTS vs German GTS-connected storage separation and
+      cell-level provenance markers.
+    </p>
+    <a class="desk-btn" href="balance/index.html">Launch Heatmap →</a>
+  </article>
+
+  <article class="desk-card">
+    <div class="desk-kicker">02 · Quantitative Suite</div>
+    <h2>6 Institutional Desk Models</h2>
+    <p style="color: var(--ink-2); margin-top: 0;">
+      Interactive Plotly.js tabs spanning 15-day HDD demand shocks, 2,000-path EoW/EoS storage
+      Monte Carlo, 4-rung CCGT-vs-coal fuel switching, LP + PCA/GARCH storage optionality,
+      Gassco outage elasticity, and causal regime backtesting.
+    </p>
+    <a class="desk-btn" href="models/index.html">Open Model Tabs →</a>
+  </article>
+
+  <article class="desk-card">
+    <div class="desk-kicker">03 · Daily Actionable Output</div>
+    <h2>TTF Morning Gas Brief</h2>
+    <p style="color: var(--ink-2); margin-top: 0;">
+      Automated morning note combining the live Market Strip, deterministic Top 3 Overnight Movers,
+      2×2 fundamental chart grid, structured 10 MW VaR-sized Trade Pitch, and Typst 1-page PDF.
+    </p>
+    <a class="desk-btn" href="brief/index.html">Read Morning Brief →</a>
+  </article>
+</section>
+
+<div class="section-title">
+  <span>Structural Regime Evidence (2016–2026 Dataset)</span>
+  <span class="meta">3,959+ Gas Days · 20-Year TTF Forward Curve</span>
+</div>
+
+<section class="grid-2">
+  <article class="desk-card">
+    <h2>Medallion Architecture &amp; Data Integrity</h2>
+    <p style="color: var(--ink-2); margin-top: 0;">
+      All physical and market feeds flow through incremental 7-day lookback ingestion into
+      Zstd-compressed Apache Parquet (<code>Bronze → Silver → Gold</code>) and an atomic DuckDB
+      analytical warehouse published nightly to GitHub Releases (<code>data-latest</code>).
+    </p>
+    <ul style="color: var(--ink-2); padding-left: 1.15rem; margin-bottom: 0;">
+      <li><strong>Exact Mass-Balance Gate:</strong> <code>|(Supply + Storage_Net) - (Demand + UIG)| ≤ 0.05 GWh/d</code> on 100% of rows.</li>
+      <li><strong>NL vs DE Storage Reconciliation:</strong> Explicit split of 5 German GTS-connected storages cuts UIG std by ~85% (<code>~180 → ~28 GWh/d</code>) and removes the <code>6.86 TWh</code> seasonal stock-flow mismatch.</li>
+      <li><strong>Roll-Free Fixed-Delivery Spreads:</strong> MWh-weighted CET/CEST seasonal strips eliminate artificial Oct-1 <code>WIN1-SUM1</code> roll jumps.</li>
+    </ul>
+  </article>
+
+  <article class="desk-card">
+    <h2>Key Empirical Findings (2016–2026)</h2>
+    <div class="desk-table-wrap">
+      <table class="desk-table">
+        <thead>
+          <tr>
+            <th>Structural Metric</th>
+            <th class="num">Observed Shift</th>
+            <th>Desk Significance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>NL Onshore Production</td><td class="num neg">-93%</td><td>942 → 67 GWh/d (Groningen phase-out)</td></tr>
+          <tr><td>NL LNG Sendout (Gate + Eems)</td><td class="num pos">48×</td><td>13 → 633 GWh/d structural supply anchor</td></tr>
+          <tr><td>NL Industrial Gas Demand</td><td class="num warn-txt">-32%</td><td>Post-2022 demand destruction &amp; efficiency</td></tr>
+          <tr><td>NL EoW Storage (2026-03-31)</td><td class="num neg">4.65%</td><td>Severe carry-out triggering 30% ratchet zone</td></tr>
+          <tr><td>Winter 26/27 Entry (2026-10-31)</td><td class="num warn-txt">65.83%</td><td>Deficit vs EU 90% Nov-1 mandate</td></tr>
+          <tr><td>Sum-27 vs Win-27 (2026-11-12)</td><td class="num accent-txt">+7.2 €/MWh</td><td>Deep summer-above-winter refill inversion</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+<script>
+(async function hydrateExecutiveOverview() {
+  try {
+    const resp = await fetch("./data/desk_brief_latest.json", { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+
+    const pill = document.getElementById("home-status-pill");
+    const txt = document.getElementById("home-status-text");
+    if (pill && txt) {
+      const ok = Boolean(data.pandera_verified);
+      pill.className = "pill " + (ok ? "verified" : "warn");
+      txt.textContent = `Updated ${data.generated_utc || "—"} · ${ok ? "Pandera Verified" : "Local Build"}`;
+    }
+
+    const strip = document.getElementById("home-kpi-strip");
+    if (strip && Array.isArray(data.display_kpis) && data.display_kpis.length) {
+      strip.innerHTML = data.display_kpis.map(k => `
+        <article class="kpi-card">
+          <div class="kpi-label">${k.label}</div>
+          <div class="kpi-value ${k.tone || ""}">${k.value}</div>
+          <div class="kpi-sub">${k.sub}</div>
+        </article>`).join("");
+    }
+  } catch (err) {
+    const txt = document.getElementById("home-status-text");
+    if (txt) txt.textContent = `Awaiting data/desk_brief_latest.json (${err.message})`;
+  }
+})();
+</script>
+```

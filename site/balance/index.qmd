@@ -1,0 +1,126 @@
+---
+title: "TTF Physical Gas Balance Heatmap"
+pagetitle: "Balance Heatmap · TTF Gas Desk"
+---
+
+```{=html}
+<section class="desk-hero">
+  <div>
+    <div class="desk-kicker">Physical Fundamentals · GTS + BBL + GIE AGSI+ &amp; ALSI</div>
+    <h1>Dutch TTF Physical Gas Balance Heatmap</h1>
+    <p>
+      Interactive multi-horizon physical balance explorer decoupled to <code>./balance.json</code>.
+      Toggle Day / Week / Half-Month / Month / Quarter / Year aggregations, switch Avg GWh/d vs Total
+      GWh/TWh, sort any flow column, and export filtered CSV slices.
+    </p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill accent" id="bal-status-pill">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="bal-status-text">Loading balance.json…</span>
+    </span>
+    <div class="btn-row">
+      <a class="desk-btn" href="./balance_app.html" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+      <a class="desk-btn" href="./balance.json" target="_blank" rel="noopener">Raw balance.json</a>
+    </div>
+  </div>
+</section>
+
+<div class="balance-frame-wrap">
+  <iframe
+    src="./balance_app.html"
+    title="Interactive TTF Physical Gas Balance Heatmap"
+    loading="eager"
+  ></iframe>
+</div>
+
+<div class="section-title">
+  <span>NL-GTS vs DE-Connected Storage Reconciliation</span>
+  <span class="meta" id="recon-window-meta">Loading reconciliation telemetry…</span>
+</div>
+
+<section class="kpi-strip" id="recon-kpi-strip">
+  <article class="kpi-card">
+    <div class="kpi-label">Latest NL-GTS Net Flow</div>
+    <div class="kpi-value accent-txt" id="rec-nl-net">—</div>
+    <div class="kpi-sub" id="rec-nl-sub">5 Dutch storages (GTS metered)</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">Latest DE-Connected Net Flow</div>
+    <div class="kpi-value" id="rec-de-net">—</div>
+    <div class="kpi-sub">5 German GTS storages (Epe/Etzel/Jemgum/Nüttermoor/Kalle)</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">Window NL-GTS Cum. Net Inj</div>
+    <div class="kpi-value pos" id="rec-nl-cum">—</div>
+    <div class="kpi-sub" id="rec-de-cum">DE-Connected Cum. Net Inj: —</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">NL AGSI Δ Stock vs NL-GTS</div>
+    <div class="kpi-value" id="rec-agsi-delta">—</div>
+    <div class="kpi-sub" id="rec-gap">Reconciliation gap: —</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">Mass-Balance Quality</div>
+    <div class="kpi-value pos" id="rec-res">—</div>
+    <div class="kpi-sub" id="rec-uig">Mean |UIG|: —</div>
+  </article>
+</section>
+
+<div class="desk-card">
+  <h3>Why Separating NL-GTS from DE-Connected Storages Matters</h3>
+  <p style="color: var(--ink-2); margin-bottom: 0;">
+    Five German underground storages (Epe, Etzel, Jemgum, Nüttermoor, and Vlieghuis/Kalle) connect
+    directly to the Dutch GTS transmission network. Including them in total grid flows collapses UIG
+    daily standard deviation by ~85% (<code>~180 → ~28 GWh/d</code> excl. 2020), while preserving
+    explicit <code>Storage_Inj_NL_GTS</code> / <code>Storage_With_NL_GTS</code> columns ensures 1:1
+    stock-flow reconciliation against Dutch GIE AGSI+ inventory (eliminating the historical
+    <code>6.86 TWh/season</code> stock-flow conflation).
+  </p>
+</div>
+
+<script>
+(async function hydrateBalanceMeta() {
+  const fmtSigned = (v, d = 1, sfx = "") =>
+    v == null ? "—" : `${v > 0 ? "+" : ""}${Number(v).toFixed(d)}${sfx}`;
+  try {
+    const [balResp, briefResp] = await Promise.all([
+      fetch("./balance.json", { cache: "no-store" }),
+      fetch("../data/desk_brief_latest.json", { cache: "no-store" }),
+    ]);
+    if (balResp.ok) {
+      const b = await balResp.json();
+      const pill = document.getElementById("bal-status-pill");
+      const txt = document.getElementById("bal-status-text");
+      const ok = Boolean(b.pandera_verified);
+      if (pill && txt) {
+        pill.className = "pill " + (ok ? "verified" : "warn");
+        txt.textContent = `Last Updated ${b.built_utc || b.built || "—"} · ${ok ? "Pandera Verified" : "Local Build"}`;
+      }
+    }
+    if (briefResp.ok) {
+      const brief = await briefResp.json();
+      const r = brief.storage_reconciliation;
+      if (r) {
+        document.getElementById("recon-window-meta").textContent =
+          `Window: ${r.window_start} → ${r.window_end} (${r.window_days} gas days)`;
+        document.getElementById("rec-nl-net").textContent = fmtSigned(r.nl_gts_net_gwh, 1, " GWh/d");
+        document.getElementById("rec-nl-sub").textContent =
+          `With ${Number(r.nl_gts_with_gwh).toFixed(1)} · Inj ${Number(r.nl_gts_inj_gwh).toFixed(1)}`;
+        document.getElementById("rec-de-net").textContent = fmtSigned(r.de_conn_net_gwh, 1, " GWh/d");
+        document.getElementById("rec-nl-cum").textContent = fmtSigned(r.window_nl_gts_cum_net_inj_twh, 2, " TWh");
+        document.getElementById("rec-de-cum").textContent =
+          `DE-Connected Cum. Net Inj: ${fmtSigned(r.window_de_conn_cum_net_inj_twh, 2, " TWh")}`;
+        document.getElementById("rec-agsi-delta").textContent = fmtSigned(r.window_agsi_delta_stock_twh, 2, " TWh");
+        document.getElementById("rec-gap").textContent =
+          `Reconciliation gap: ${fmtSigned(r.window_reconciliation_gap_twh, 2, " TWh")}`;
+        document.getElementById("rec-res").textContent =
+          `${Number(r.max_balance_residual_gwh || 0).toFixed(4)} GWh/d`;
+        document.getElementById("rec-uig").textContent =
+          `Mean |UIG|: ${Number(r.mean_abs_uig_gwh || 0).toFixed(1)} GWh/d · Cleaned days: ${r.cleaned_days || 0}`;
+      }
+    }
+  } catch (_) {}
+})();
+</script>
+```

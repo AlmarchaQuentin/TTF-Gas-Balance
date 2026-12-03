@@ -1,0 +1,198 @@
+---
+title: "6 Institutional TTF Desk Models"
+pagetitle: "Desk Models · TTF Gas Desk"
+---
+
+```{=html}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+
+<section class="desk-hero">
+  <div>
+    <div class="desk-kicker">Quantitative Analytics Suite · Gold Layer Models</div>
+    <h1>6 Institutional TTF Desk Models</h1>
+    <p>
+      Interactive Plotly.js diagnostics dynamically hydrated from
+      <code>./figures/model1_weather_demand.json</code> through
+      <code>./figures/model6_signal_backtest.json</code>. All models use vectorized open-source
+      econometrics (statsmodels, SciPy LP, scikit-learn PCA, GARCH(1,1)) with zero lookahead.
+    </p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill accent" id="models-status-pill">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="models-status-text">Loading model telemetry…</span>
+    </span>
+    <div class="btn-row">
+      <a class="desk-btn" href="../brief/index.html">View Morning Brief</a>
+      <a class="desk-btn" href="../methodology/index.html">Model Methodology</a>
+    </div>
+  </div>
+</section>
+
+<div class="tab-bar" role="tablist" aria-label="TTF quantitative models">
+  <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="model1_weather_demand">1 · Weather &amp; 15d Shock</button>
+  <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="model2_storage_mc">2 · Storage MC (EoW/EoS)</button>
+  <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="model3_fuel_switching">3 · Fuel Switching &amp; G2P</button>
+  <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="model4_curve_storage_opt">4 · Curve &amp; Storage Option</button>
+  <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="model5_outage_lng_arb">5 · Outages &amp; LNG Arb</button>
+  <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="model6_signal_backtest">6 · Regime Signal Backtest</button>
+</div>
+
+<div id="model-panels"></div>
+
+<script>
+const MODELS = [
+  {
+    id: "model1_weather_demand",
+    kicker: "Model 1 · Weather & 15d Shock",
+    title: "Weather-Normalized Demand & 15-Day Shock",
+    summary: "Piecewise non-linear HDD regression with HC3 robust SEs across Pre-2022, 2022–23 Crisis, and 2024+ regimes plus 15-day ECMWF/GFS demand shock vs 30Y normal.",
+    fig: "./figures/model1_weather_demand.json"
+  },
+  {
+    id: "model2_storage_mc",
+    kicker: "Model 2 · Storage MC (EoW/EoS)",
+    title: "End-of-Winter & End-of-Summer Monte Carlo Storage",
+    summary: "2,000-path 7-day block-bootstrap Monte Carlo on NL-GTS (144.04 TWh WGV) & EU-27 incorporating deliverability ratchet curves (<30% fullness) vs EU 90% Nov-1 mandate.",
+    fig: "./figures/model2_storage_mc.json"
+  },
+  {
+    id: "model3_fuel_switching",
+    kicker: "Model 3 · Fuel Switching & G2P",
+    title: "Coal-to-Gas Fuel-Switching Corridor & G2P Residual Load",
+    summary: "Four-rung CCGT vs hard-coal switching corridor (48%/42% soft floor to 58%/36% ceiling) with EUA carbon intensity and ENTSO-E residual-load G2P regression.",
+    fig: "./figures/model3_fuel_switching.json"
+  },
+  {
+    id: "model4_curve_storage_opt",
+    kicker: "Model 4 · Curve & Storage Option",
+    title: "Fixed-Delivery Curve Convexity & Storage Option Pricer",
+    summary: "Quantile regression of roll-free Win-Sum on storage deviation, LP intrinsic value, 3-factor PCA + GARCH(1,1) rolling-intrinsic extrinsic value, and 10 MW book VaR.",
+    fig: "./figures/model4_curve_storage_opt.json"
+  },
+  {
+    id: "model5_outage_lng_arb",
+    kicker: "Model 5 · Outages & LNG Arb",
+    title: "REMIT/Gassco Outage Elasticity & Global LNG Netback Arb",
+    summary: "Norwegian unplanned outage event study (ΔP_M1 per 100 GWh/d shock) paired with USGC full/variable breakeven floors, ACER DES basis, and JKM-TTF diversion arb.",
+    fig: "./figures/model5_outage_lng_arb.json"
+  },
+  {
+    id: "model6_signal_backtest",
+    kicker: "Model 6 · Regime Signal Backtest",
+    title: "Regime-Split Walk-Forward Fundamental Signal Backtest",
+    summary: "Strictly causal (shift-1) composite fundamental signal evaluated with 0.20 EUR/MWh slippage across Pre-Crisis (2016–20), Crisis (2021–22), and Post-Crisis (2023–26).",
+    fig: "./figures/model6_signal_backtest.json"
+  }
+];
+
+const container = document.getElementById("model-panels");
+container.innerHTML = MODELS.map((m, idx) => `
+  <section class="tab-panel ${idx === 0 ? "active" : ""}" id="panel-${m.id}" role="tabpanel">
+    <div class="desk-card" style="margin-bottom:1rem;">
+      <div class="desk-kicker">${m.kicker}</div>
+      <h2 style="margin-bottom:0.35rem;">${m.title}</h2>
+      <p style="color:var(--ink-2); margin:0;">${m.summary}</p>
+    </div>
+    <div class="plotly-host" id="plot-${m.id}" data-fig="${m.fig}">
+      <div class="chart-fallback">
+        <div class="mono" style="color:var(--accent);">Loading ${m.fig}…</div>
+      </div>
+    </div>
+    <div class="desk-card" id="meta-${m.id}" style="margin-top:1rem; display:none;"></div>
+  </section>
+`).join("");
+
+const loadedPlots = new Set();
+
+async function renderModelPlot(modelId) {
+  const host = document.getElementById("plot-" + modelId);
+  if (!host || loadedPlots.has(modelId)) return;
+  const figUrl = host.dataset.fig;
+  try {
+    const resp = await fetch(figUrl, { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const fig = await resp.json();
+    if (!window.Plotly) throw new Error("Plotly.js CDN unavailable");
+    host.innerHTML = "";
+    const layout = Object.assign(
+      {
+        paper_bgcolor: "#0f172a",
+        plot_bgcolor: "#0b1120",
+        font: { color: "#e2e8f0", family: "Inter, sans-serif" },
+        margin: { l: 55, r: 28, t: 48, b: 48 },
+      },
+      fig.layout || {}
+    );
+    await window.Plotly.newPlot(host, fig.data || [], layout, {
+      responsive: true,
+      displaylogo: false,
+    });
+    loadedPlots.add(modelId);
+  } catch (err) {
+    host.innerHTML = `
+      <div class="chart-fallback">
+        <div style="font-weight:600; color:var(--ink-bright);">Interactive Chart Pending Model Run</div>
+        <div>Could not load <code>${figUrl}</code> (${err.message}).</div>
+        <div>Run <code>ttf-gas transform &amp;&amp; ttf-gas model &amp;&amp; ttf-gas build-site</code> to populate all 6 Gold Plotly diagnostics.</div>
+      </div>`;
+  }
+}
+
+async function hydrateModelTelemetry() {
+  try {
+    const resp = await fetch("../data/desk_brief_latest.json", { cache: "no-store" });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const avail = Array.isArray(data.available_figures) ? data.available_figures.length : 0;
+    const pill = document.getElementById("models-status-pill");
+    const txt = document.getElementById("models-status-text");
+    if (pill && txt) {
+      pill.className = "pill " + (avail === 6 ? "verified" : "accent");
+      txt.textContent = `${avail}/6 Model Charts Staged · Balance ${data.as_of_balance_date || "—"}`;
+    }
+    const modelsMap = data.models || {};
+    for (const m of MODELS) {
+      const info = modelsMap[m.id];
+      const box = document.getElementById("meta-" + m.id);
+      if (!info || !box) continue;
+      const rows = Object.entries(info)
+        .filter(([, v]) => v == null || typeof v !== "object")
+        .map(([k, v]) => `<tr><td><code>${k}</code></td><td class="num">${v ?? "—"}</td></tr>`)
+        .join("");
+      if (rows) {
+        box.style.display = "block";
+        box.innerHTML = `<h3>Model Telemetry &amp; Summary Metrics</h3>
+          <div class="desk-table-wrap"><table class="desk-table">
+            <thead><tr><th>Parameter / KPI</th><th class="num">Value</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table></div>`;
+      }
+    }
+  } catch (_) {}
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      const active = b.dataset.tab === target;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll(".tab-panel").forEach(panel => {
+      panel.classList.toggle("active", panel.id === "panel-" + target);
+    });
+    renderModelPlot(target);
+    if (window.Plotly && loadedPlots.has(target)) {
+      window.Plotly.Plots.resize(document.getElementById("plot-" + target));
+    }
+  });
+});
+
+window.addEventListener("load", () => {
+  hydrateModelTelemetry();
+  renderModelPlot(MODELS[0].id);
+});
+</script>
+```
