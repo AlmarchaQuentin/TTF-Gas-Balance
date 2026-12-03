@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Desk Models{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+{% endblock %}
+
+{% block content %}
+<section class="desk-hero">
+  <div>
+    <div class="desk-kicker">Quantitative Analytics Suite · Gold Layer Models</div>
+    <h1>6 Institutional TTF Desk Models</h1>
+    <p>
+      Interactive Plotly.js diagnostics dynamically hydrated from
+      <code>./figures/model1_weather_demand.json</code> through
+      <code>./figures/model6_signal_backtest.json</code>. All models use vectorized open-source
+      econometrics (statsmodels, SciPy LP, scikit-learn PCA, GARCH(1,1)) with zero lookahead.
+    </p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill {% if available_json_stems|length == 6 %}verified{% else %}accent{% endif %}">
+      <span class="dot" aria-hidden="true"></span>
+      <span>{{ available_json_stems|length }}/6 Model Charts Staged · Balance {{ brief.as_of_balance_date or '—' }}</span>
+    </span>
+    <div class="btn-row">
+      <a class="desk-btn" href="../brief/index.html">View Morning Brief</a>
+      <a class="desk-btn" href="../methodology/index.html">Model Methodology</a>
+    </div>
+  </div>
+</section>
+
+<div class="tab-bar" role="tablist" aria-label="TTF quantitative models">
+  {% for m in models %}
+  <button
+    type="button"
+    class="tab-btn {% if loop.first %}active{% endif %}"
+    role="tab"
+    aria-selected="{{ 'true' if loop.first else 'false' }}"
+    data-tab="{{ m.id }}"
+    data-fig="./figures/{{ m.figure_stem }}.json"
+  >
+    {{ m.short_tab }}
+  </button>
+  {% endfor %}
+</div>
+
+{% for m in models %}
+<section
+  class="tab-panel {% if loop.first %}active{% endif %}"
+  id="panel-{{ m.id }}"
+  role="tabpanel"
+>
+  <div class="desk-card" style="margin-bottom: 1rem;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;">
+      <div>
+        <div class="desk-kicker">{{ m.short_tab }}</div>
+        <h2 style="margin-bottom:0.35rem;">{{ m.title }}</h2>
+        <p style="color:var(--ink-2); margin:0;">{{ m.summary }}</p>
+      </div>
+      <span class="pill {% if m.figure_stem in available_json_stems %}verified{% else %}warn{% endif %}">
+        <span class="dot" aria-hidden="true"></span>
+        <span>{% if m.figure_stem in available_json_stems %}Live Gold Output{% else %}Awaiting ttf-gas model{% endif %}</span>
+      </span>
+    </div>
+  </div>
+
+  <div class="plotly-host" id="plot-{{ m.id }}" data-fig="./figures/{{ m.figure_stem }}.json">
+    <div class="chart-fallback">
+      <div class="mono" style="color:var(--accent);">Loading {{ m.figure_stem }}.json…</div>
+    </div>
+  </div>
+
+  {% set model_meta = (brief.models or {}).get(m.id, {}) %}
+  {% if model_meta %}
+  <div class="desk-card" style="margin-top: 1rem;">
+    <h3>Model Telemetry &amp; Summary Metrics</h3>
+    <div class="desk-table-wrap">
+      <table class="desk-table">
+        <thead>
+          <tr>
+            <th>Parameter / KPI</th>
+            <th class="num">Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for k, v in model_meta.items() %}
+            {% if v is not mapping and v is not iterable or v is string %}
+            <tr>
+              <td><code>{{ k }}</code></td>
+              <td class="num">{{ v }}</td>
+            </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const loadedPlots = new Set();
+
+async function renderModelPlot(modelId) {
+  const host = document.getElementById("plot-" + modelId);
+  if (!host || loadedPlots.has(modelId)) return;
+  const figUrl = host.dataset.fig;
+  try {
+    const resp = await fetch(figUrl, { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const fig = await resp.json();
+    if (!window.Plotly) throw new Error("Plotly.js CDN unavailable offline");
+    host.innerHTML = "";
+    const layout = Object.assign(
+      {
+        paper_bgcolor: "#0f172a",
+        plot_bgcolor: "#0b1120",
+        font: { color: "#e2e8f0", family: "Inter, sans-serif" },
+        margin: { l: 55, r: 28, t: 48, b: 48 },
+      },
+      fig.layout || {}
+    );
+    await window.Plotly.newPlot(host, fig.data || [], layout, {
+      responsive: true,
+      displaylogo: false,
+    });
+    loadedPlots.add(modelId);
+  } catch (err) {
+    host.innerHTML = `
+      <div class="chart-fallback">
+        <div style="font-weight:600; color:var(--ink-bright);">Interactive Chart Pending Model Run</div>
+        <div>Could not load <code>${figUrl}</code> (${err.message}).</div>
+        <div>Run <code>ttf-gas transform &amp;&amp; ttf-gas model &amp;&amp; ttf-gas build-site</code> to populate all 6 Gold Plotly diagnostics.</div>
+      </div>`;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const buttons = document.querySelectorAll(".tab-btn");
+  buttons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      buttons.forEach(b => {
+        const active = b.dataset.tab === target;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      document.querySelectorAll(".tab-panel").forEach(panel => {
+        panel.classList.toggle("active", panel.id === "panel-" + target);
+      });
+      renderModelPlot(target);
+      if (window.Plotly) {
+        const host = document.getElementById("plot-" + target);
+        if (host && loadedPlots.has(target)) window.Plotly.Plots.resize(host);
+      }
+    });
+  });
+
+  const firstBtn = buttons[0];
+  if (firstBtn) {
+    const startPlot = () => renderModelPlot(firstBtn.dataset.tab);
+    if (window.Plotly) startPlot();
+    else window.addEventListener("load", startPlot);
+  }
+});
+</script>
+{% endblock %}

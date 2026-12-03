@@ -1,0 +1,60 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+    - "balance/*.qmd"
+    - "models/*.qmd"
+    - "brief/index.qmd"
+    - "methodology/*.qmd"
+    - "!brief/morning_brief_pdf.qmd"
+  resources:
+    - "data/**"
+    - "figures/**"
+    - "balance/balance.json"
+    - "balance/balance_app.html"
+    - "models/figures/**"
+    - "brief/figures/**"
+    - "brief/morning_brief.pdf"
+    - "status.json"
+
+website:
+  title: "TTF Gas Desk"
+  description: "European Natural Gas (TTF) Fundamental Desk & Quantitative Analytics Platform"
+  page-navigation: false
+  navbar:
+    background: "#0b1120"
+    foreground: "#e2e8f0"
+    left:
+      - text: "Home"
+        href: index.qmd
+      - text: "Balance Heatmap"
+        href: balance/index.qmd
+      - text: "Desk Models"
+        href: models/index.qmd
+      - text: "Morning Brief"
+        href: brief/index.qmd
+      - text: "Methodology"
+        href: methodology/index.qmd
+    right:
+      - icon: github
+        href: https://github.com/AlmarchaQuentin/TTF-Gas-Balance
+        aria-label: GitHub Repository
+  page-footer:
+    background: "#0b1120"
+    foreground: "#64748b"
+    left: "TTF Gas Desk v2 · Zero-Cold-Start Institutional Analytics"
+    right: "100% Open-Source Stack · Pandera Mass-Balance Gated"
+
+format:
+  html:
+    theme: darkly
+    css: styles.css
+    toc: false
+    page-layout: full
+    smooth-scroll: true
+    include-in-header:
+      text: |
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">

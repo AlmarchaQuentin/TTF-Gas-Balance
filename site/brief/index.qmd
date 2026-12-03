@@ -1,0 +1,225 @@
+---
+title: "Daily TTF Morning Gas Brief"
+pagetitle: "Morning Brief · TTF Gas Desk"
+---
+
+```{=html}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+
+<section class="desk-hero">
+  <div>
+    <div class="desk-kicker">Daily Institutional Note · 06:45 UTC Pipeline</div>
+    <h1>Daily TTF Morning Gas Brief</h1>
+    <p>
+      Automated trading-desk morning summary covering the live TTF Market Strip, deterministic
+      Top 3 Overnight Movers, 2×2 core model diagnostic grid, and 10 MW VaR-sized Trade Pitch.
+    </p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill accent" id="brief-status-pill">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="brief-status-text">Loading desk_brief_latest.json…</span>
+    </span>
+    <div class="btn-row">
+      <a class="desk-btn primary" href="./morning_brief.pdf" target="_blank" rel="noopener">Download 1-Page Typst PDF ↓</a>
+      <a class="desk-btn" href="../data/desk_brief_latest.json" target="_blank" rel="noopener">Raw JSON</a>
+    </div>
+  </div>
+</section>
+
+<div class="section-title">
+  <span>1 · Market Strip</span>
+  <span class="meta">MWh-Weighted CET/CEST Curve &amp; GTS Physical Balance</span>
+</div>
+
+<div class="desk-table-wrap">
+  <table class="desk-table">
+    <thead>
+      <tr>
+        <th>Benchmark / Physical Metric</th>
+        <th class="num">Latest Level</th>
+        <th>Unit</th>
+        <th>Desk Context</th>
+      </tr>
+    </thead>
+    <tbody id="strip-tbody">
+      <tr><td colspan="4" class="mono" style="color:var(--muted);">Loading market strip…</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section-title">
+  <span>2 · Top 3 Overnight Movers</span>
+  <span class="meta">Deterministic 30-Day σ Ranking Across Flows &amp; Curve</span>
+</div>
+
+<section class="mover-list" id="movers-grid">
+  <article class="mover-card"><div class="mover-note">Loading movers…</div></article>
+</section>
+
+<div class="section-title">
+  <span>3 · Core 2×2 Desk Diagnostic Grid</span>
+  <span class="meta">Weather Demand · Storage MC · Fuel Switching · Curve Optionality</span>
+</div>
+
+<section class="grid-2">
+  <div class="desk-card" style="padding:0.9rem;">
+    <h3 style="margin-bottom:0.55rem;">Model 1 · Weather-Normalized Demand &amp; 15d Shock</h3>
+    <div class="plotly-host compact brief-plot" data-fig="./figures/model1_weather_demand.json">
+      <div class="chart-fallback"><span class="mono">Loading model1_weather_demand.json…</span></div>
+    </div>
+  </div>
+  <div class="desk-card" style="padding:0.9rem;">
+    <h3 style="margin-bottom:0.55rem;">Model 2 · EoW / EoS Storage Monte Carlo</h3>
+    <div class="plotly-host compact brief-plot" data-fig="./figures/model2_storage_mc.json">
+      <div class="chart-fallback"><span class="mono">Loading model2_storage_mc.json…</span></div>
+    </div>
+  </div>
+  <div class="desk-card" style="padding:0.9rem;">
+    <h3 style="margin-bottom:0.55rem;">Model 3 · Coal-to-Gas Switching Corridor</h3>
+    <div class="plotly-host compact brief-plot" data-fig="./figures/model3_fuel_switching.json">
+      <div class="chart-fallback"><span class="mono">Loading model3_fuel_switching.json…</span></div>
+    </div>
+  </div>
+  <div class="desk-card" style="padding:0.9rem;">
+    <h3 style="margin-bottom:0.55rem;">Model 4 · Fixed-Delivery Curve &amp; Storage Option</h3>
+    <div class="plotly-host compact brief-plot" data-fig="./figures/model4_curve_storage_opt.json">
+      <div class="chart-fallback"><span class="mono">Loading model4_curve_storage_opt.json…</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="section-title">
+  <span>4 · Structured Desk Trade Pitch</span>
+  <span class="meta">10 MW Risk-Sized Expression · Strictly Deterministic</span>
+</div>
+
+<section class="pitch-card" id="trade-pitch-card">
+  <div style="color:var(--muted);" class="mono">Loading trade pitch…</div>
+</section>
+
+<div class="desk-card" style="margin-top:1.25rem;">
+  <div id="brief-audit-footer" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; font: 0.8rem var(--mono); color: var(--ink-2);">
+    <span>Pandera Audit Gate: loading…</span>
+  </div>
+</div>
+
+<script>
+const fmtEur = v => typeof v === "number" ? "€" + Math.round(v).toLocaleString("en-US") : (v ?? "—");
+
+async function hydrateMorningBrief() {
+  try {
+    const resp = await fetch("../data/desk_brief_latest.json", { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+
+    const pill = document.getElementById("brief-status-pill");
+    const txt = document.getElementById("brief-status-text");
+    const ok = Boolean(data.pandera_verified);
+    if (pill && txt) {
+      pill.className = "pill " + (ok ? "verified" : "warn");
+      txt.textContent = `Balance ${data.as_of_balance_date || "—"} · Curve ${data.as_of_curve_date || "—"} · ${ok ? "Pandera Verified" : "Local Build"}`;
+    }
+
+    const tbody = document.getElementById("strip-tbody");
+    if (tbody && Array.isArray(data.strip_table_rows)) {
+      tbody.innerHTML = data.strip_table_rows.map(r => `
+        <tr>
+          <td><strong>${r.contract}</strong></td>
+          <td class="num">${r.level}</td>
+          <td class="mono">${r.unit}</td>
+          <td style="color:var(--ink-2);">${r.note}</td>
+        </tr>`).join("");
+    }
+
+    const movers = document.getElementById("movers-grid");
+    if (movers && Array.isArray(data.top_movers)) {
+      movers.innerHTML = data.top_movers.map(mv => `
+        <article class="mover-card">
+          <div class="mover-rank">#${mv.rank} · ${mv.category}</div>
+          <div class="mover-title">${mv.metric}</div>
+          <div class="mover-delta ${mv.direction === "up" ? "pos" : mv.direction === "down" ? "neg" : ""}">${mv.delta_str}</div>
+          <div class="mover-note">${mv.commentary}</div>
+        </article>`).join("");
+    }
+
+    const tp = data.trade_pitch || {};
+    const pitchCard = document.getElementById("trade-pitch-card");
+    if (pitchCard) {
+      const catLi = (tp.catalysts || []).map(c => `<li>${c}</li>`).join("");
+      const invLi = (tp.invalidation || []).map(c => `<li>${c}</li>`).join("");
+      pitchCard.innerHTML = `
+        <div class="pitch-header">
+          <div>
+            <div class="desk-kicker">${tp.instrument || "TTF Spread"}</div>
+            <h2 style="margin:0;">${tp.title || "Desk Trade Pitch"}</h2>
+          </div>
+          <span class="pill accent">${tp.bias || "ACTIVE"}</span>
+        </div>
+        <p style="color:var(--ink); margin-top:0;">${tp.rationale || ""}</p>
+        <div class="pitch-metrics">
+          <div class="pitch-metric"><div class="k">Entry</div><div class="v">${tp.entry || "—"}</div></div>
+          <div class="pitch-metric"><div class="k">Target</div><div class="v pos">${tp.target || "—"}</div></div>
+          <div class="pitch-metric"><div class="k">Stop</div><div class="v neg">${tp.stop || "—"}</div></div>
+          <div class="pitch-metric"><div class="k">10 MW 1d 95% VaR</div><div class="v warn-txt">${fmtEur(tp.var_10mw_95_eur)}</div></div>
+          <div class="pitch-metric"><div class="k">10 MW 1d 99% VaR</div><div class="v">${fmtEur(tp.var_10mw_99_eur)}</div></div>
+          <div class="pitch-metric"><div class="k">Horizon</div><div class="v" style="font-size:0.86rem;">${tp.horizon || "—"}</div></div>
+        </div>
+        <div class="grid-2">
+          <div><h3>Key Catalysts</h3><ul style="color:var(--ink-2); padding-left:1.15rem; margin:0;">${catLi}</ul></div>
+          <div><h3>Invalidation Criteria</h3><ul style="color:var(--ink-2); padding-left:1.15rem; margin:0;">${invLi}</ul></div>
+        </div>`;
+    }
+
+    const audit = document.getElementById("brief-audit-footer");
+    if (audit) {
+      audit.innerHTML = `
+        <span><strong>Pandera Audit Gate:</strong> ${ok ? "PASSED" : "LOCAL / SAMPLE BUILD"} · Max Balance Residual: ${Number(data.max_balance_residual_gwh || 0).toFixed(4)} GWh/d</span>
+        <span>Rows: ${data.row_count || 0} · Mode: ${data.source_mode || "gold"} · Generated: ${data.generated_utc || "—"}</span>`;
+    }
+  } catch (err) {
+    const txt = document.getElementById("brief-status-text");
+    if (txt) txt.textContent = `Load error: ${err.message}`;
+  }
+}
+
+async function hydrateBriefPlots() {
+  const hosts = document.querySelectorAll(".brief-plot");
+  for (const host of hosts) {
+    const figUrl = host.dataset.fig;
+    try {
+      const resp = await fetch(figUrl, { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const fig = await resp.json();
+      if (!window.Plotly) throw new Error("Plotly unavailable");
+      host.innerHTML = "";
+      const layout = Object.assign(
+        {
+          paper_bgcolor: "#0f172a",
+          plot_bgcolor: "#0b1120",
+          font: { color: "#e2e8f0", size: 11, family: "Inter, sans-serif" },
+          margin: { l: 48, r: 18, t: 32, b: 36 },
+          height: 300,
+        },
+        fig.layout || {}
+      );
+      await window.Plotly.newPlot(host, fig.data || [], layout, {
+        responsive: true,
+        displaylogo: false,
+      });
+    } catch (_) {
+      host.innerHTML = `
+        <div class="chart-fallback">
+          <div style="font-weight:600;">Chart Staged on Model Run</div>
+          <div style="font-size:0.82rem;">Run <code>ttf-gas model &amp;&amp; ttf-gas build-site</code> to embed <code>${figUrl}</code>.</div>
+        </div>`;
+    }
+  }
+}
+
+window.addEventListener("load", () => {
+  hydrateMorningBrief();
+  hydrateBriefPlots();
+});
+</script>
+```

@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Methodology &amp; Data Dictionary{% endblock %}
+
+{% block content %}
+<section class="desk-hero">
+  <div>
+    <div class="desk-kicker">Frozen Medallion Contract · Physical Data Engineering</div>
+    <h1>Methodology, Data Dictionary &amp; Open Downloads</h1>
+    <p>
+      Complete specification of the TTF Gas Desk v2 Medallion schema, the six physical &amp;
+      forward-curve data traps solved for institutional accuracy, and 1-click links to the
+      nightly Zstd Parquet &amp; DuckDB warehouse hosted on GitHub Releases.
+    </p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill verified">
+      <span class="dot" aria-hidden="true"></span>
+      <span>Schema Contract v2.0 · Gas Day 06:00→06:00 CET/CEST</span>
+    </span>
+    <div class="btn-row">
+      <a class="desk-btn primary" href="{{ releases_url }}" target="_blank" rel="noopener">GitHub Releases (data-latest) ↗</a>
+    </div>
+  </div>
+</section>
+
+<div class="section-title">
+  <span>1 · Six Physical &amp; Curve Data Traps Solved</span>
+  <span class="meta">The Trading-Desk Edge</span>
+</div>
+
+<section class="grid-2">
+  <article class="desk-card">
+    <div class="desk-kicker">Trap 01 · Border Double-Counting</div>
+    <h3>ENTSOG VIP &amp; Zone Exclusion</h3>
+    <p style="color:var(--ink-2); margin:0;">
+      Virtual Interconnection Points (<code>VIP*</code>), <code>Zone *</code> aggregates, and
+      <code>Julianadorp</code> duplicate underlying physical border meters on GTS. Filtering them
+      out in <code>configs/entsog_points.yaml</code> prevents systematic multi-hundred GWh/d
+      border inflation.
+    </p>
+  </article>
+
+  <article class="desk-card">
+    <div class="desk-kicker">Trap 02 · Cross-Border Grid Storage</div>
+    <h3>5 German GTS-Connected Storages (-85% UIG Std)</h3>
+    <p style="color:var(--ink-2); margin:0;">
+      Epe, Etzel, Jemgum, Nüttermoor, and Vlieghuis/Kalle sit physically in Germany but inject
+      and withdraw directly on the Dutch GTS network. Classifying <code>Storage_DE</code> before
+      <code>DE</code> collapses daily UIG standard deviation by <strong>~85%</strong>
+      (<code>~180 → ~28 GWh/d</code> excl. 2020).
+    </p>
+  </article>
+
+  <article class="desk-card">
+    <div class="desk-kicker">Trap 03 · Stock-Flow Conflation</div>
+    <h3>6.86 TWh/Season NL-GTS vs DE-Connected Split</h3>
+    <p style="color:var(--ink-2); margin:0;">
+      GIE AGSI+ Dutch stock tracks only the 5 Dutch storages (<code>144.04 TWh</code> WGV).
+      Explicitly splitting <code>Storage_*_NL_GTS</code> from <code>Storage_*_DE_Connected</code>
+      reconciles cumulative NL injection 1:1 against AGSI+ Δ stock (Summer 2026 gap reduced from
+      <code>6.86 TWh</code> to <code>0.49 TWh</code>).
+    </p>
+  </article>
+
+  <article class="desk-card">
+    <div class="desk-kicker">Trap 04 · Pre-2022 Power Metering</div>
+    <h3>Monthly CHP-Aware Gas-to-Power Calibration</h3>
+    <p style="color:var(--ink-2); margin:0;">
+      Before <code>2022-07-01</code>, GTS bundled industrial and power exits. Using ENTSO-E
+      B04 fossil gas electricity generation divided by 12 monthly CHP-calibrated efficiencies
+      (<code>0.486</code> Apr to <code>0.535</code> Aug) recovers realistic G2P and Industrial splits.
+    </p>
+  </article>
+
+  <article class="desk-card">
+    <div class="desk-kicker">Trap 05 · Daylight Saving Time</div>
+    <h3>Europe/Amsterdam Wall-Clock Gas Day (23h / 25h)</h3>
+    <p style="color:var(--ink-2); margin:0;">
+      Converting ENTSO-E timestamps via UTC shifts spring/autumn DST hours into the wrong gas day.
+      All sub-daily feeds are localized to <code>Europe/Amsterdam</code> wall-clock
+      <code>06:00 → 06:00</code> (exact 23h spring / 25h autumn gas days).
+    </p>
+  </article>
+
+  <article class="desk-card">
+    <div class="desk-kicker">Trap 06 · Seasonal Roll &amp; Bad Prints</div>
+    <h3>Roll-Free Fixed-Delivery Spreads &amp; Holiday Scrub</h3>
+    <p style="color:var(--ink-2); margin:0;">
+      Rolling <code>WIN1-SUM1</code> jumps artificially every Oct 1; Bloomberg also has 23 frozen
+      holiday rows and 3 distorted 2026 quarter-end <code>Q1</code> prints. MWh-weighted CET/CEST
+      fixed strips (<code>Win27-Sum27</code>) remove roll jumps and repair quarter-end prints.
+    </p>
+  </article>
+</section>
+
+<div class="section-title">
+  <span>2 · Silver Balance Data Dictionary (ttf_balance_daily.parquet)</span>
+  <span class="meta">Primary Key: Date (contiguous daily from 2016-01-01)</span>
+</div>
+
+<div class="desk-table-wrap">
+  <table class="desk-table">
+    <thead>
+      <tr>
+        <th>Column</th>
+        <th>Dtype</th>
+        <th>Units / Domain</th>
+        <th>Definition &amp; Validation Rule</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><code>Date</code></td><td class="mono">datetime64[ns]</td><td class="mono">YYYY-MM-DD</td><td>Gas day start date (06:00→06:00 CET/CEST), zero gaps/duplicates</td></tr>
+      <tr><td><code>Prod_Offshore</code>, <code>Prod_Onshore</code></td><td class="mono">float64</td><td class="mono">GWh/d (≥ 0)</td><td>ENTSOG NL production split via NLOG offshore share + green gas</td></tr>
+      <tr><td><code>LNG_Sendout</code></td><td class="mono">float64</td><td class="mono">GWh/d (≥ 0)</td><td>GIE ALSI Gate Terminal + EemsEnergy Terminal sendout</td></tr>
+      <tr><td><code>Import_NO / DE / BE / UK</code></td><td class="mono">float64</td><td class="mono">GWh/d (≥ 0)</td><td>Physical border entries (Emden, DE border excl. VIP/DE-stor, BE, BBL)</td></tr>
+      <tr><td><code>Supply_Total</code></td><td class="mono">float64</td><td class="mono">GWh/d (≥ 0)</td><td>Exact sum of all 7 supply flows (tolerance ≤ 0.05 GWh/d)</td></tr>
+      <tr><td><code>LDZ_Demand</code>, <code>Industrial</code>, <code>GasToPower</code></td><td class="mono">float64</td><td class="mono">GWh/d (≥ 0)</td><td>Domestic exits; metered from 2022-07-01, CHP-calibrated before</td></tr>
+      <tr><td><code>Export_DE / BE / UK</code></td><td class="mono">float64</td><td class="mono">GWh/d (≥ 0)</td><td>Physical border exits (excl. VIPs and German GTS storages)</td></tr>
+      <tr><td><code>Demand_Total</code></td><td class="mono">float64</td><td class="mono">GWh/d (≥ 0)</td><td>Exact sum of all 6 demand flows</td></tr>
+      <tr><td><code>Storage_Inj_NL_GTS</code>, <code>Storage_With_NL_GTS</code></td><td class="mono">float64</td><td class="mono">GWh/d (≥ 0)</td><td>5 Dutch storages (GTS metered; AGSI fallback in 2020)</td></tr>
+      <tr><td><code>Storage_Inj_DE_Connected</code>, <code>Storage_With_DE_Connected</code></td><td class="mono">float64</td><td class="mono">GWh/d (≥ 0)</td><td>5 German storages on GTS (Epe, Etzel, Jemgum, Nüttermoor, Kalle)</td></tr>
+      <tr><td><code>Storage_Inj</code>, <code>Storage_With</code>, <code>Storage_Net</code></td><td class="mono">float64</td><td class="mono">GWh/d</td><td>Total grid storage flows; <code>Storage_Net = With - Inj</code> (+ = withdrawal)</td></tr>
+      <tr><td><code>Storage_Fullness_Pct</code>, <code>Storage_Gas_In_Storage_TWh</code></td><td class="mono">float64</td><td class="mono">% / TWh</td><td>Dutch AGSI+ inventory stock and % of working gas volume</td></tr>
+      <tr><td><code>UIG</code></td><td class="mono">float64</td><td class="mono">GWh/d (signed)</td><td>Closing residual <code>(Supply_Total + Storage_Net) - Demand_Total</code> (contains linepack Δ &amp; shrinkage)</td></tr>
+      <tr><td><code>*_source</code>, <code>Cleaning_Flag</code></td><td class="mono">string</td><td class="mono">Enum / Audit</td><td>Row-level provenance (<code>metered/estimated/derived/GTS/AGSI</code>) &amp; cleaning log</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section-title">
+  <span>3 · Monthly CHP Gas-to-Power Calibration Factors</span>
+  <span class="meta">Calibrated on 2022-07 → 2026-11 ENTSO-E B04 / ENTSOG Power Overlap</span>
+</div>
+
+<div class="desk-table-wrap">
+  <table class="desk-table">
+    <thead>
+      <tr>
+        <th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>May</th><th>Jun</th>
+        <th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dec</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="mono">0.498</td><td class="mono">0.501</td><td class="mono">0.503</td>
+        <td class="mono warn-txt">0.486</td><td class="mono">0.512</td><td class="mono">0.511</td>
+        <td class="mono">0.529</td><td class="mono pos">0.535</td><td class="mono">0.523</td>
+        <td class="mono">0.515</td><td class="mono">0.494</td><td class="mono">0.498</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="section-title">
+  <span>4 · 1-Click Open Dataset Downloads (GitHub Releases <code>data-latest</code>)</span>
+  <span class="meta">Updated Nightly at 06:45 UTC · Zstd Parquet &amp; DuckDB</span>
+</div>
+
+<div class="desk-table-wrap">
+  <table class="desk-table">
+    <thead>
+      <tr>
+        <th>Artifact</th>
+        <th>Layer</th>
+        <th>Format</th>
+        <th>Direct Download</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>TTF Physical Balance Daily</strong></td>
+        <td>Silver</td>
+        <td class="mono">Zstd Parquet</td>
+        <td><a href="{{ releases_download_base }}/ttf_balance_daily.parquet">ttf_balance_daily.parquet ↓</a></td>
+      </tr>
+      <tr>
+        <td><strong>TTF Forward Curve Clean</strong></td>
+        <td>Silver</td>
+        <td class="mono">Zstd Parquet</td>
+        <td><a href="{{ releases_download_base }}/ttf_curve_clean.parquet">ttf_curve_clean.parquet ↓</a></td>
+      </tr>
+      <tr>
+        <td><strong>TTF Fixed-Delivery Spreads</strong></td>
+        <td>Silver</td>
+        <td class="mono">Zstd Parquet</td>
+        <td><a href="{{ releases_download_base }}/ttf_spreads_fixed.parquet">ttf_spreads_fixed.parquet ↓</a></td>
+      </tr>
+      <tr>
+        <td><strong>Cleaning Audit Log</strong></td>
+        <td>Silver</td>
+        <td class="mono">Zstd Parquet</td>
+        <td><a href="{{ releases_download_base }}/ttf_cleaning_log.parquet">ttf_cleaning_log.parquet ↓</a></td>
+      </tr>
+      <tr>
+        <td><strong>Complete Analytical Warehouse</strong></td>
+        <td>Gold</td>
+        <td class="mono">DuckDB</td>
+        <td><a href="{{ releases_download_base }}/ttf_desk.duckdb">ttf_desk.duckdb ↓</a></td>
+      </tr>
+      <tr>
+        <td><strong>All Release Assets &amp; Checksums</strong></td>
+        <td>All</td>
+        <td class="mono">GitHub Release</td>
+        <td><a href="{{ releases_url }}" target="_blank" rel="noopener">Browse data-latest Release ↗</a></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

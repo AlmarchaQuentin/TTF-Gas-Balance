@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TTF Gas Desk{% endblock %} · European Natural Gas Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ root }}styles.css">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <header class="desk-nav">
+    <div class="desk-nav-inner">
+      <a class="desk-brand" href="{{ root }}index.html">
+        <span class="desk-brand-mark">TTF</span>
+        <span>TTF Gas Desk</span>
+      </a>
+      <nav class="desk-nav-links" aria-label="Primary navigation">
+        <a href="{{ root }}index.html" class="{% if active_nav == 'home' %}active{% endif %}">Home</a>
+        <a href="{{ root }}balance/index.html" class="{% if active_nav == 'balance' %}active{% endif %}">Balance Heatmap</a>
+        <a href="{{ root }}models/index.html" class="{% if active_nav == 'models' %}active{% endif %}">Desk Models</a>
+        <a href="{{ root }}brief/index.html" class="{% if active_nav == 'brief' %}active{% endif %}">Morning Brief</a>
+        <a href="{{ root }}methodology/index.html" class="{% if active_nav == 'methodology' %}active{% endif %}">Methodology</a>
+        <a href="{{ repo_url }}" class="repo-link" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="desk-container">
+    {% block content %}{% endblock %}
+
+    <footer class="desk-footer">
+      <div>
+        TTF Gas Desk v2 · Zero-Cold-Start Institutional Analytics ·
+        Data as of <span class="mono">{{ brief.as_of_balance_date or '—' }}</span>
+      </div>
+      <div>
+        {% if brief.pandera_verified %}
+          <span class="pos">● Pandera Mass-Balance Verified</span>
+        {% else %}
+          <span class="warn-txt">● Local Build</span>
+        {% endif %}
+        · Max residual: <span class="mono">{{ "%.4f"|format(brief.max_balance_residual_gwh or 0.0) }} GWh/d</span>
+        · Built <span class="mono">{{ brief.generated_utc or '—' }}</span>
+      </div>
+    </footer>
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>
