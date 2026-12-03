@@ -1,3 +1,31 @@
+# Secrets & local credentials (NEVER commit)
+.env
 info.txt
+
+# Local medallion data artifacts (data/sample/ IS tracked for offline demo)
+data/bronze/
+data/silver/
+data/gold/
+
+# Databases & binary docs
+*.db
+*.duckdb
+*.duckdb.wal
+*.pdf
+
+# Legacy raw extraction caches
+pipeline/extraction/raw/
+
+# Python & tooling
+.venv/
 __pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
+*.egg-info/
+dist/
+build/
+
+# Static site build output
+site/_site/
