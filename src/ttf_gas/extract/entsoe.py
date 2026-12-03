@@ -311,9 +311,9 @@ def extract_entsoe(
         else None
     )
     if incremental and (existing_power is None or existing_power.empty):
-        # Fast cold-start bootstrap in incremental mode (last 180d); use --full for 2021+ backfill
+        # Fast cold-start bootstrap in incremental mode (last 45d); use --full for 2021+ backfill
         bootstrap_start = (
-            pd.Timestamp.now(tz=tz).normalize() - pd.Timedelta(days=180)
+            pd.Timestamp.now(tz=tz).normalize() - pd.Timedelta(days=45)
         ).strftime("%Y-%m-%d")
         effective_default = bootstrap_start
     else:
@@ -327,7 +327,7 @@ def extract_entsoe(
         tz=tz,
     )
 
-    client = EntsoePandasClient(api_key=api_key)
+    client = EntsoePandasClient(api_key=api_key, retry_count=1, retry_delay=2, timeout=25)
     country_frames: list[pd.DataFrame] = []
     warnings_list: list[str] = []
 
@@ -388,17 +388,22 @@ def extract_entsoe(
                     parts["hydro"].append(h_daily)
 
             if country == "FR":
+                # A80 XML ZIP payloads are very large; cap each query to <=14 days for speed
+                unavail_start = max(ts_start, ts_end - pd.Timedelta(days=14))
                 unavail = _safe_entsoe_call(
                     client.query_unavailability_of_generation_units,
                     "FR",
-                    start=ts_start,
+                    start=unavail_start,
                     end=ts_end,
                     docstatus=None,
                 )
                 if unavail is not None and not unavail.empty:
                     parts["nuc_out"].append(
                         parse_nuclear_unavailability_daily(
-                            unavail, start_date=c_start, end_date=c_end, tz=tz
+                            unavail,
+                            start_date=unavail_start.strftime("%Y-%m-%d"),
+                            end_date=c_end,
+                            tz=tz,
                         )
                     )
 
