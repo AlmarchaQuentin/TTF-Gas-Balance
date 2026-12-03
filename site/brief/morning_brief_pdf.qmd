@@ -1,0 +1,239 @@
+---
+title: "Daily TTF Morning Gas Brief"
+format:
+  typst:
+    papersize: a4
+    margin:
+      x: 11mm
+      y: 10mm
+    mainfont: "DejaVu Sans"
+    fontsize: 8.5pt
+    include-before-body:
+      text: ""
+---
+
+```{=typst}
+#set page(
+  paper: "a4",
+  margin: (x: 11mm, y: 9.5mm),
+  numbering: none,
+)
+#set text(size: 8.2pt, fill: rgb("#0f172a"))
+#set par(leading: 0.55em, spacing: 0.55em)
+
+#let data = json("../data/desk_brief_latest.json")
+#let strip_rows = data.at("strip_table_rows", default: ())
+#let movers = data.at("top_movers", default: ())
+#let pitch = data.at("trade_pitch", default: (:))
+#let pngs = data.at("available_pngs", default: ())
+#let verified = data.at("pandera_verified", default: false)
+#let bal_date = str(data.at("as_of_balance_date", default: "—"))
+#let crv_date = str(data.at("as_of_curve_date", default: "—"))
+#let gen_utc = str(data.at("generated_utc", default: "—"))
+#let residual = str(data.at("max_balance_residual_gwh", default: 0.0))
+#let row_count = str(data.at("row_count", default: 0))
+
+// Institutional Dark Masthead Banner
+#block(
+  width: 100%,
+  fill: rgb("#0b1120"),
+  radius: 5pt,
+  inset: (x: 11pt, y: 8pt),
+)[
+  #grid(
+    columns: (1fr, auto),
+    align: (left + horizon, right + horizon),
+    [
+      #text(size: 7pt, fill: rgb("#38bdf8"), weight: "bold")[EUROPEAN NATURAL GAS · FUNDAMENTAL & QUANTITATIVE DESK] \
+      #text(size: 13.5pt, fill: white, weight: "bold")[DAILY TTF MORNING GAS BRIEF]
+    ],
+    [
+      #set text(size: 7.5pt, fill: rgb("#cbd5e1"))
+      Balance As-Of: *#bal_date* \
+      Curve As-Of: *#crv_date* \
+      #text(fill: if verified { rgb("#34d399") } else { rgb("#fbbf24") }, weight: "bold")[
+        #if verified [● PANDERA VERIFIED] else [● LOCAL BUILD]
+      ]
+    ]
+  )
+]
+
+#v(5pt)
+
+// Section 1 + Section 2 side-by-side (Market Strip | Top 3 Overnight Movers)
+#grid(
+  columns: (1.18fr, 0.82fr),
+  gutter: 8pt,
+  [
+    #text(size: 8.5pt, weight: "bold", fill: rgb("#0b1120"))[1 · MARKET STRIP & PHYSICAL BALANCE]
+    #v(2pt)
+    #table(
+      columns: (1.5fr, 0.85fr, 0.65fr, 1.45fr),
+      inset: (x: 4pt, y: 3.2pt),
+      stroke: 0.4pt + rgb("#cbd5e1"),
+      fill: (_, row) => if row == 0 { rgb("#0f172a") } else if calc.odd(row) { rgb("#f8fafc") } else { white },
+      align: (left, right, left, left),
+      table.header(
+        text(fill: white, weight: "bold", size: 7.2pt)[Contract / Metric],
+        text(fill: white, weight: "bold", size: 7.2pt)[Level],
+        text(fill: white, weight: "bold", size: 7.2pt)[Unit],
+        text(fill: white, weight: "bold", size: 7.2pt)[Desk Context],
+      ),
+      ..strip_rows.map(r => (
+        text(weight: "semibold", size: 7.3pt)[#r.at("contract", default: "—")],
+        text(weight: "bold", size: 7.3pt)[#r.at("level", default: "—")],
+        text(size: 7pt, fill: rgb("#475569"))[#r.at("unit", default: "")],
+        text(size: 7pt, fill: rgb("#334155"))[#r.at("note", default: "")],
+      )).flatten()
+    )
+  ],
+  [
+    #text(size: 8.5pt, weight: "bold", fill: rgb("#0b1120"))[2 · TOP 3 OVERNIGHT MOVERS]
+    #v(2pt)
+    #block(
+      width: 100%,
+      stroke: 0.5pt + rgb("#cbd5e1"),
+      fill: rgb("#f8fafc"),
+      radius: 4pt,
+      inset: 6pt,
+    )[
+      #for mv in movers [
+        #text(size: 7pt, fill: rgb("#0284c7"), weight: "bold")[
+          \##str(mv.at("rank", default: "")) · #upper(str(mv.at("category", default: "SIGNAL")))
+        ] \
+        #text(size: 7.8pt, weight: "bold")[#mv.at("metric", default: "")] —
+        #text(size: 7.8pt, weight: "bold", fill: if mv.at("direction", default: "") == "up" { rgb("#059669") } else { rgb("#e11d48") })[#mv.at("delta_str", default: "—")] \
+        #text(size: 7.1pt, fill: rgb("#334155"))[#mv.at("commentary", default: "")]
+        #v(3pt)
+      ]
+    ]
+  ]
+)
+
+#v(5pt)
+
+// Section 3: 2x2 Chart Grid (model1..model4 PNGs)
+#text(size: 8.5pt, weight: "bold", fill: rgb("#0b1120"))[3 · CORE DESK MODEL DIAGNOSTICS (2×2)]
+#v(2pt)
+
+#let chart_cell(stem, label) = {
+  block(
+    width: 100%,
+    stroke: 0.5pt + rgb("#cbd5e1"),
+    radius: 3pt,
+    inset: 3.5pt,
+    fill: rgb("#0b1120"),
+  )[
+    #text(size: 6.8pt, weight: "bold", fill: rgb("#94a3b8"))[#label]
+    #v(1.5pt)
+    #if stem in pngs {
+      image("figures/" + stem + ".png", width: 100%, height: 42mm, fit: "contain")
+    } else {
+      block(
+        width: 100%,
+        height: 40mm,
+        fill: rgb("#111b2e"),
+        radius: 2pt,
+      )[
+        #align(center + horizon)[
+          #text(size: 7.2pt, fill: rgb("#94a3b8"))[Run `ttf-gas model` to render #stem.png]
+        ]
+      ]
+    }
+  ]
+}
+
+#grid(
+  columns: (1fr, 1fr),
+  gutter: 6pt,
+  chart_cell("model1_weather_demand", "MODEL 1 · WEATHER-NORMALIZED DEMAND & 15D SHOCK"),
+  chart_cell("model2_storage_mc", "MODEL 2 · EOW / EOS MONTE CARLO STORAGE TRAJECTORY"),
+  chart_cell("model3_fuel_switching", "MODEL 3 · COAL-TO-GAS FUEL-SWITCHING CORRIDOR"),
+  chart_cell("model4_curve_storage_opt", "MODEL 4 · FIXED-DELIVERY CURVE & STORAGE OPTION"),
+)
+
+#v(5pt)
+
+// Section 4: Structured Trade Pitch Callout Box
+#text(size: 8.5pt, weight: "bold", fill: rgb("#0b1120"))[4 · STRUCTURED DESK TRADE PITCH (10 MW RISK-SIZED)]
+#v(2pt)
+#block(
+  width: 100%,
+  fill: rgb("#f1f5f9"),
+  stroke: (left: 3pt + rgb("#0284c7"), rest: 0.5pt + rgb("#cbd5e1")),
+  radius: 3pt,
+  inset: 7pt,
+)[
+  #grid(
+    columns: (1fr, auto),
+    [
+      #text(size: 8.8pt, weight: "bold", fill: rgb("#0b1120"))[#pitch.at("title", default: "TTF Desk Positioning")] \
+      #text(size: 7.2pt, fill: rgb("#475569"))[#pitch.at("instrument", default: "TTF M1 / Win-Sum") · Horizon: #pitch.at("horizon", default: "2–6 weeks")]
+    ],
+    [
+      #box(fill: rgb("#0b1120"), inset: (x: 6pt, y: 3pt), radius: 3pt)[
+        #text(size: 7.2pt, fill: rgb("#38bdf8"), weight: "bold")[#pitch.at("bias", default: "ACTIVE")]
+      ]
+    ]
+  )
+  #v(3pt)
+  #text(size: 7.6pt)[#pitch.at("rationale", default: "")]
+  #v(4pt)
+  #grid(
+    columns: (1fr, 1fr, 1fr, 1fr, 1fr),
+    gutter: 4pt,
+    [
+      #text(size: 6.5pt, fill: rgb("#64748b"), weight: "bold")[ENTRY] \
+      #text(size: 8pt, weight: "bold")[#str(pitch.at("entry", default: "—"))]
+    ],
+    [
+      #text(size: 6.5pt, fill: rgb("#64748b"), weight: "bold")[TARGET] \
+      #text(size: 8pt, weight: "bold", fill: rgb("#059669"))[#str(pitch.at("target", default: "—"))]
+    ],
+    [
+      #text(size: 6.5pt, fill: rgb("#64748b"), weight: "bold")[STOP] \
+      #text(size: 8pt, weight: "bold", fill: rgb("#e11d48"))[#str(pitch.at("stop", default: "—"))]
+    ],
+    [
+      #text(size: 6.5pt, fill: rgb("#64748b"), weight: "bold")[10 MW 1D 95% VAR] \
+      #text(size: 8pt, weight: "bold")[€#str(pitch.at("var_10mw_95_eur", default: "—"))]
+    ],
+    [
+      #text(size: 6.5pt, fill: rgb("#64748b"), weight: "bold")[10 MW 1D 99% VAR] \
+      #text(size: 8pt, weight: "bold")[€#str(pitch.at("var_10mw_99_eur", default: "—"))]
+    ],
+  )
+  #v(4pt)
+  #grid(
+    columns: (1fr, 1fr),
+    gutter: 8pt,
+    [
+      #text(size: 7.2pt, weight: "bold")[Catalysts:]
+      #for c in pitch.at("catalysts", default: ()) [
+        \ • #text(size: 7pt)[#c]
+      ]
+    ],
+    [
+      #text(size: 7.2pt, weight: "bold")[Invalidation:]
+      #for inv in pitch.at("invalidation", default: ()) [
+        \ • #text(size: 7pt)[#inv]
+      ]
+    ]
+  )
+]
+
+#v(5pt)
+
+// Pandera Audit Footer
+#line(length: 100%, stroke: 0.4pt + rgb("#94a3b8"))
+#v(2pt)
+#grid(
+  columns: (1fr, auto),
+  text(size: 6.8pt, fill: rgb("#475569"))[
+    *Pandera Audit Gate:* #if verified [PASSED] else [LOCAL BUILD] · Max Mass-Balance Residual: *#residual GWh/d* · Balance Rows: *#row_count*
+  ],
+  text(size: 6.8pt, fill: rgb("#475569"))[
+    Generated #gen_utc · TTF Gas Desk v2 (Open-Source Research)
+  ]
+)
+```

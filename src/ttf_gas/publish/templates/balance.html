@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Balance Heatmap{% endblock %}
+
+{% block content %}
+{% set recon = brief.storage_reconciliation or {} %}
+<section class="desk-hero">
+  <div>
+    <div class="desk-kicker">Physical Fundamentals · GTS + BBL + GIE AGSI+ &amp; ALSI</div>
+    <h1>Dutch TTF Physical Gas Balance Heatmap</h1>
+    <p>
+      Interactive multi-horizon physical balance explorer decoupled to <code>./balance.json</code>.
+      Toggle Day / Week / Half-Month / Month / Quarter / Year aggregations, switch Avg GWh/d vs Total
+      GWh/TWh, sort any flow column, and export filtered CSV slices.
+    </p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill {% if brief.pandera_verified %}verified{% else %}warn{% endif %}">
+      <span class="dot" aria-hidden="true"></span>
+      <span>Last Updated {{ brief.generated_utc }} · {% if brief.pandera_verified %}Pandera Verified{% else %}Local Build{% endif %}</span>
+    </span>
+    <div class="btn-row">
+      <a class="desk-btn" href="./balance_app.html" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+      <a class="desk-btn" href="./balance.json" target="_blank" rel="noopener">Raw balance.json</a>
+    </div>
+  </div>
+</section>
+
+<div class="balance-frame-wrap">
+  <iframe
+    src="./balance_app.html"
+    title="Interactive TTF Physical Gas Balance Heatmap"
+    loading="eager"
+  ></iframe>
+</div>
+
+<div class="section-title">
+  <span>NL-GTS vs DE-Connected Storage Reconciliation</span>
+  <span class="meta">Window: {{ recon.window_start or '—' }} → {{ recon.window_end or '—' }} ({{ recon.window_days or 0 }} gas days)</span>
+</div>
+
+<section class="kpi-strip">
+  <article class="kpi-card">
+    <div class="kpi-label">Latest NL-GTS Net Flow</div>
+    <div class="kpi-value accent-txt">{{ "%+.1f"|format(recon.nl_gts_net_gwh or 0.0) }} GWh/d</div>
+    <div class="kpi-sub">With {{ "%.1f"|format(recon.nl_gts_with_gwh or 0.0) }} · Inj {{ "%.1f"|format(recon.nl_gts_inj_gwh or 0.0) }}</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">Latest DE-Connected Net Flow</div>
+    <div class="kpi-value">{{ "%+.1f"|format(recon.de_conn_net_gwh or 0.0) }} GWh/d</div>
+    <div class="kpi-sub">5 German GTS storages (Epe/Etzel/Jemgum/Nüttermoor/Kalle)</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">Window NL-GTS Cum. Net Inj</div>
+    <div class="kpi-value pos">{{ "%+.2f"|format(recon.window_nl_gts_cum_net_inj_twh or 0.0) }} TWh</div>
+    <div class="kpi-sub">DE-Connected Cum. Net Inj: {{ "%+.2f"|format(recon.window_de_conn_cum_net_inj_twh or 0.0) }} TWh</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">NL AGSI Δ Stock vs NL-GTS</div>
+    <div class="kpi-value">{{ "%+.2f"|format(recon.window_agsi_delta_stock_twh or 0.0) }} TWh</div>
+    <div class="kpi-sub">Reconciliation gap: {{ "%+.2f"|format(recon.window_reconciliation_gap_twh or 0.0) }} TWh</div>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-label">Mass-Balance Quality</div>
+    <div class="kpi-value pos">{{ "%.4f"|format(recon.max_balance_residual_gwh or 0.0) }} GWh/d</div>
+    <div class="kpi-sub">Mean |UIG|: {{ "%.1f"|format(recon.mean_abs_uig_gwh or 0.0) }} GWh/d · Cleaned days: {{ recon.cleaned_days or 0 }}</div>
+  </article>
+</section>
+
+<div class="desk-card">
+  <h3>Why Separating NL-GTS from DE-Connected Storages Matters</h3>
+  <p style="color: var(--ink-2); margin-bottom: 0;">
+    Five German underground storages (Epe, Etzel, Jemgum, Nüttermoor, and Vlieghuis/Kalle) connect
+    directly to the Dutch GTS transmission network. Including them in total grid flows collapses UIG
+    daily standard deviation by ~85% (<code>~180 → ~28 GWh/d</code> excl. 2020), while preserving
+    explicit <code>Storage_Inj_NL_GTS</code> / <code>Storage_With_NL_GTS</code> columns ensures 1:1
+    stock-flow reconciliation against Dutch GIE AGSI+ inventory (eliminating the historical
+    <code>6.86 TWh/season</code> stock-flow conflation).
+  </p>
+</div>
+{% endblock %}

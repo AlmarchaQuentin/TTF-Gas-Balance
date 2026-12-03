@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TTF Gas Balance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0d0d; --panel: #161616; --panel-2: #1b1b1b; --line: #242424; --line-2: #333;
+  --ink: #ececec; --ink-2: #b8b8b8; --muted: #7d7d7d; --faint: #565656;
+  --supply: 34, 197, 94;  --supply-ink: #34d399; --supply-bg: #05271b;
+  --demand: 239, 68, 68;  --demand-ink: #f87171; --demand-bg: #380b0b;
+  --storage: 59, 130, 246; --storage-ink: #60a5fa; --storage-bg: #12224d;
+  --balancing: 163, 163, 163; --balancing-ink: #c4c4c4; --balancing-bg: #1f1f1f;
+  --pos: 74, 222, 128; --neg: 248, 113, 113;
+  --amber: #f5a524; --violet: #a78bfa; --accent: #7aa2ff;
+  --sans: "Inter", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --h1: 36px; --h2: 26px; --h3: 40px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--sans); }
+.app { height: 100dvh; min-height: 640px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px;
+       padding-block: 16px; padding-inline: clamp(12px, 1.4vw, 24px); }
+
+/* ---------- sidebar (all controls, stacked vertically) ---------- */
+.side { width: 212px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 18px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px; }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side h1 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.2; }
+.side section { display: flex; flex-direction: column; gap: 7px; }
+.side .lab { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; font-weight: 500; }
+.seg { display: grid; gap: 2px; background: #121212; border: 1px solid var(--line-2); border-radius: 10px; padding: 3px; }
+.seg.list { grid-template-columns: 1fr; }
+.seg.g2 { grid-template-columns: repeat(2, 1fr); }
+.seg.g4 { grid-template-columns: repeat(4, 1fr); }
+.seg button { all: unset; cursor: pointer; padding: 6px 4px; border-radius: 7px; color: var(--ink-2); font-size: 12.5px;
+              font-weight: 500; text-align: center; white-space: nowrap; }
+.seg.list button { text-align: left; padding: 7px 10px; }
+.seg button:hover { color: var(--ink); background: #1d1d1d; }
+.seg button[aria-pressed="true"] { background: #2b2f3a; color: #fff; box-shadow: inset 0 0 0 1px #3d4558; }
+.dates { display: grid; gap: 6px; }
+.dates label { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; color: var(--muted); font-size: 11.5px; }
+input[type="date"] { width: 100%; min-width: 0; background: #121212; color: var(--ink); border: 1px solid var(--line-2);
+                     border-radius: 8px; padding: 5px 7px; font: 12px var(--mono); }
+.btn { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--line-2);
+       color: var(--ink-2); font-size: 12.5px; font-weight: 500; text-align: center; }
+.btn:hover { color: var(--ink); border-color: #4a4a4a; }
+.side .btn { margin-top: auto; }
+.icon-btn { all: unset; cursor: pointer; width: 26px; height: 26px; flex: none; display: grid; place-items: center;
+            border-radius: 7px; border: 1px solid var(--line-2); color: var(--muted); font-size: 14px; }
+.icon-btn:hover { color: var(--ink); border-color: #4a4a4a; }
+.seg button:focus-visible, .btn:focus-visible, .icon-btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rail-label { display: none; }
+/* collapsed: a thin rail, the table takes the full width */
+.app.collapsed .side { width: 48px; padding: 12px 10px; align-items: center; }
+.app.collapsed .side > :not(.side-head):not(.rail-label), .app.collapsed .side h1 { display: none; }
+.app.collapsed .rail-label { display: block; writing-mode: vertical-rl; transform: rotate(180deg); cursor: pointer;
+                             color: var(--muted); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+
+/* ---------- table ---------- */
+.panel { min-height: 0; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+         display: flex; flex-direction: column; }
+.wrap { flex: 1; min-height: 0; overflow: auto; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1120px; table-layout: fixed; }
+col.c-tl { width: 172px; }
+th, td { padding: 0 8px; border-bottom: 1px solid var(--line); }
+thead th { position: sticky; z-index: 3; background: var(--panel-2); font-weight: 500; }
+thead tr.r1 th { top: 0; height: var(--h1); }
+thead tr.r2 th { top: var(--h1); height: var(--h2); }
+thead tr.r3 th { top: calc(var(--h1) + var(--h2)); height: var(--h3); }
+th.corner { left: 0; z-index: 6; text-align: left; background: #1a1a1a; border-right: 2px solid var(--line-2); }
+th.corner.t { color: var(--ink); font-size: 12.5px; letter-spacing: .12em; font-weight: 600; vertical-align: middle; }
+th.corner.s { color: var(--accent); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+th.grp { font-size: clamp(11px, .7vw, 12.5px); letter-spacing: .1em; text-transform: uppercase; font-weight: 600;
+         text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+th.grp.supply    { color: var(--supply-ink);    background: var(--supply-bg);    box-shadow: inset 0 -2px rgb(var(--supply)); }
+th.grp.demand    { color: var(--demand-ink);    background: var(--demand-bg);    box-shadow: inset 0 -2px rgb(var(--demand)); }
+th.grp.storage   { color: var(--storage-ink);   background: var(--storage-bg);   box-shadow: inset 0 -2px rgb(var(--storage)); }
+th.grp.balancing { color: var(--balancing-ink); background: var(--balancing-bg); box-shadow: inset 0 -2px rgb(var(--balancing)); }
+th.sub { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; font-weight: 500;
+         text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+th.col { color: var(--ink-2); font-size: clamp(11px, .72vw, 13px); text-align: center; cursor: pointer; user-select: none;
+         line-height: 1.15; }
+th.col:hover, th.corner.s:hover { color: #fff; }
+th.col.sorted { color: var(--accent); }
+th .arrow { font-size: 10px; margin-left: 3px; }
+.gstart { border-left: 1px solid var(--line-2); }
+
+tbody td { height: 50px; }
+td.tl { position: sticky; left: 0; z-index: 2; background: var(--panel); border-right: 2px solid var(--line-2); }
+td.tl .lbl { font-size: 13.5px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+td.tl .sub { font: 12px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+td.tl .sub .tag { font-weight: 600; }
+.tag.red { color: var(--demand-ink); } .tag.blue { color: var(--storage-ink); }
+.tag.violet { color: var(--violet); } .tag.amber { color: var(--amber); }
+td.num { position: relative; text-align: right; font: 500 clamp(11px, .74vw, 13.5px) var(--mono); color: var(--ink);
+         font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.num.zero { color: var(--faint); }
+td.num.pos { color: rgb(var(--pos)); } td.num.neg { color: rgb(var(--neg)); }
+td.num.na { color: var(--faint); text-align: center; }
+.mk { position: absolute; top: 6px; right: 5px; width: 6px; height: 6px; border-radius: 50%; }
+.mk.est { background: var(--amber); }
+.mk.cln { background: var(--violet); }
+.mk.est + .mk.cln { right: 14px; }
+tbody tr:hover td { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, .045); }
+tbody tr:hover td.tl { box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 999px rgba(255, 255, 255, .045); }
+.empty { padding: 40px; text-align: center; color: var(--muted); }
+
+/* ---------- section totals ---------- */
+th.col.total { color: var(--ink); font-weight: 600; }
+td.num.total { font-weight: 700; }
+th.col.total.supply, td.num.total.supply { border-left: 1px solid rgba(var(--supply), .45); }
+th.col.total.demand, td.num.total.demand { border-left: 1px solid rgba(var(--demand), .45); }
+th.col.total.storage, td.num.total.storage { border-left: 1px solid rgba(var(--storage), .45); }
+th.col.total.balancing, td.num.total.balancing { border-left: 1px solid rgba(var(--balancing), .45); }
+th.grp.balancing { white-space: normal; line-height: 1.15; }  /* single column: the title wraps on 2 lines */
+th.col .short { display: none; }
+@media (max-width: 1999px) {  /* long single words that do not fit 23 columns on a 1920 px screen */
+  th.col.narrow-early .long { display: none; }
+  th.col.narrow-early .short { display: inline; }
+}
+@media (max-width: 1599px) {
+  th.col .long { display: none; }
+  th.col .short { display: inline; }
+  th, td { padding: 0 5px; }
+  th.sub { padding: 0 2px; letter-spacing: .03em; font-size: 10px; }
+  col.c-tl { width: 156px; }
+  th.col { font-size: 10.5px; }
+  td.tl .sub { font-size: 11px; }
+}
+
+.status-pill { display: flex; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 8px;
+               background: #0f2419; border: 1px solid #1e4d34; color: #6ee7b7;
+               font: 500 11px/1.3 var(--mono); }
+.status-pill.pending { background: #261d0e; border-color: #5c4318; color: #fcd34d; }
+.status-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; flex: none; }
+.status-pill.pending .dot { background: #f5a524; }
+.load-banner { padding: 32px; text-align: center; color: var(--muted); font: 13px var(--mono); }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side" aria-label="Filters">
+    <div class="side-head">
+      <h1>TTF Gas Balance</h1>
+      <button class="icon-btn" id="collapse" type="button" aria-label="Hide filters" title="Hide filters">«</button>
+    </div>
+    <div class="status-pill" id="status-pill" title="Last Updated (UTC) and Pandera validation status">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="status-text">Loading balance.json…</span>
+    </div>
+    <span class="rail-label" id="rail">Filters</span>
+
+    <section><div class="lab">View</div><div class="seg list" id="views" role="group" aria-label="Aggregation"></div></section>
+    <section>
+      <div class="lab">Range</div>
+      <div class="seg g4" id="ranges" role="group" aria-label="Date range"></div>
+      <div class="dates">
+        <label>From <input type="date" id="from"></label>
+        <label>To <input type="date" id="to"></label>
+      </div>
+    </section>
+    <section><div class="lab">Values</div><div class="seg g2" id="modes" role="group" aria-label="Values"></div></section>
+    <section><div class="lab">Heatmap intensity</div><div class="seg g4" id="heats" role="group" aria-label="Heatmap intensity"></div></section>
+    <button class="btn" id="export" type="button">Export CSV</button>
+  </aside>
+
+  <div class="panel">
+    <div class="wrap" id="wrap">
+      <table id="grid" aria-label="TTF gas balance">
+        <colgroup id="cols"></colgroup>
+        <thead id="head"></thead>
+        <tbody id="body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* Optional inline override for offline single-file builds:
+   window.__TTF_BALANCE_DATA__ = __DATA__; */
+
+function updateStatusPill(DATA) {
+  const pill = document.getElementById("status-pill");
+  const text = document.getElementById("status-text");
+  if (!pill || !text) return;
+  const ts = DATA.built_utc || DATA.built || "unknown";
+  const verified = Boolean(DATA.pandera_verified);
+  pill.classList.toggle("pending", !verified);
+  text.textContent = verified
+    ? `Updated ${ts} · Pandera Verified`
+    : `Updated ${ts} · Local Build`;
+}
+
+function initDashboard(DATA) {
+updateStatusPill(DATA);
+
+const GROUPS = [
+  { id: "supply", title: "Supply components", unit: true },
+  { id: "demand", title: "Demand components", unit: true },
+  { id: "storage", title: "Storage dynamics" },
+  { id: "balancing", title: "System balancing" },
+];
+const COLS = [
+  { key: "Prod_Offshore", group: "supply", sub: "Production", label: "Offshore", full: "Offshore production" },
+  { key: "Prod_Onshore", group: "supply", sub: "Production", label: "Onshore", full: "Onshore production (incl. green gas)" },
+  { key: "LNG_Sendout", group: "supply", sub: "LNG", label: "LNG Sendout", short: "Sendout", full: "LNG send-out, Gate + EemsEnergy" },
+  { key: "Import_NO", group: "supply", sub: "Pipeline imports", label: "NO", full: "Imports from Norway (Emden)" },
+  { key: "Import_DE", group: "supply", sub: "Pipeline imports", label: "DE", full: "Imports from Germany" },
+  { key: "Import_BE", group: "supply", sub: "Pipeline imports", label: "BE", full: "Imports from Belgium" },
+  { key: "Import_UK", group: "supply", sub: "Pipeline imports", label: "UK", full: "Imports from the UK (BBL)" },
+  { key: "Supply_Total", group: "supply", sub: "Total", label: "Total", total: true, full: "Total supply: production + LNG + pipeline imports" },
+  { key: "LDZ_Demand", group: "demand", sub: "Domestic", label: "LDZ (Heat)", short: "LDZ", full: "Local distribution: residential & small commercial" },
+  { key: "Industrial", group: "demand", sub: "Domestic", label: "Industrial", short: "Industry", full: "Industrial consumers, power plants excluded" },
+  { key: "GasToPower", group: "demand", sub: "Domestic", label: "G2P (Power)", short: "G2P", full: "Gas burnt in power plants" },
+  { key: "Export_DE", group: "demand", sub: "Pipeline exports", label: "DE", full: "Exports to Germany" },
+  { key: "Export_BE", group: "demand", sub: "Pipeline exports", label: "BE", full: "Exports to Belgium" },
+  { key: "Export_UK", group: "demand", sub: "Pipeline exports", label: "UK", full: "Exports to the UK (BBL)" },
+  { key: "Demand_Total", group: "demand", sub: "Total", label: "Total", total: true, full: "Total demand: LDZ + industry + power + pipeline exports" },
+  { key: "Storage_Inj", group: "storage", sub: "Flows", label: "Injection", short: "Inject.", full: "Injection: Dutch storages + German storages on the GTS grid" },
+  { key: "Storage_With", group: "storage", sub: "Flows", label: "Withdrawal", short: "Withdr.", early: true, full: "Withdrawal: Dutch storages + German storages on the GTS grid" },
+  { key: "Storage_Fullness_Pct", group: "storage", sub: "Stock", label: "Fullness %", short: "Full %", full: "Dutch storage fullness (end of period)", pct: true },
+  { key: "Storage_Net", group: "storage", sub: "Total", label: "Net", total: true, signed: true, neutral: true,
+    full: "Net storage: withdrawal - injection (+ = gas leaving storage)" },
+  { key: "UIG", group: "balancing", sub: "Residual", label: "UIG", signed: true, width: 104,
+    full: "Unidentified gas = Supply Total + Storage Net - Demand Total (also contains linepack change and shrinkage, not published)" },
+];
+const TOTALS = {  // total column -> [components added, components subtracted]
+  Supply_Total: [["Prod_Offshore", "Prod_Onshore", "LNG_Sendout", "Import_NO", "Import_DE", "Import_BE", "Import_UK"], []],
+  Demand_Total: [["LDZ_Demand", "Industrial", "GasToPower", "Export_DE", "Export_BE", "Export_UK"], []],
+  Storage_Net: [["Storage_With"], ["Storage_Inj"]],
+};
+const ESTIMATED = {  // column -> [flag array, tooltip text]
+  GasToPower: ["GasToPower", "estimated (ENTSO-E / monthly efficiency)"],
+  Industrial: ["Industrial", "derived (GTS total - estimated power)"],
+  Storage_Inj: ["Storage", "AGSI source (no GTS meter data)"],
+  Storage_With: ["Storage", "AGSI source (no GTS meter data)"],
+};
+const VIEWS = [
+  { id: "day", label: "Day", range: "3M" }, { id: "week", label: "Week", range: "1Y" },
+  { id: "half", label: "Half-month", range: "1Y" }, { id: "month", label: "Month", range: "3Y" },
+  { id: "quarter", label: "Quarter", range: "ALL" }, { id: "year", label: "Year", range: "ALL" },
+];
+const RANGES = [
+  { id: "1M", months: 1 }, { id: "3M", months: 3 }, { id: "6M", months: 6 }, { id: "YTD" },
+  { id: "1Y", months: 12 }, { id: "3Y", months: 36 }, { id: "5Y", months: 60 }, { id: "ALL", label: "All" },
+];
+const HEAT = [{ label: "Off", k: 0 }, { label: "Low", k: 0.45 }, { label: "Med", k: 0.75 }, { label: "High", k: 1 }];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_MS = 864e5;
+
+const state = { view: "day", range: "3M", from: null, to: null, mode: "avg", heat: 2, sortKey: "date", sortDir: -1 };
+let rows = [];
+
+// ---------------------------------------------------------------- dates
+const days = DATA.dates.map((s, i) => ({ i, s, t: Date.parse(s + "T00:00:00Z") }));
+const FIRST = days[0].t, LAST = days[days.length - 1].t;
+const pad = n => String(n).padStart(2, "0");
+const iso = t => new Date(t).toISOString().slice(0, 10);
+const utc = (y, m, d) => Date.UTC(y, m, d);
+const fmtDay = t => { const d = new Date(t); return `${pad(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+const fmtShort = t => { const d = new Date(t); return `${pad(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]}`; };
+
+function periodOf(t) {
+  const d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth(), dd = d.getUTCDate();
+  switch (state.view) {
+    case "day":
+      return { key: t, label: fmtDay(t), sub: WEEKDAYS[d.getUTCDay()], start: t, end: t };
+    case "week": {
+      const monday = t - ((d.getUTCDay() + 6) % 7) * DAY_MS, thursday = monday + 3 * DAY_MS;
+      const wy = new Date(thursday).getUTCFullYear();
+      const week = Math.floor((thursday - utc(wy, 0, 1)) / DAY_MS / 7) + 1;
+      const sunday = monday + 6 * DAY_MS;
+      const sameMonth = new Date(monday).getUTCMonth() === new Date(sunday).getUTCMonth();
+      const sub = sameMonth ? `${pad(new Date(monday).getUTCDate())}–${fmtShort(sunday)}` : `${fmtShort(monday)}–${fmtShort(sunday)}`;
+      return { key: monday, label: `W${pad(week)} ${wy}`, sub, start: monday, end: sunday };
+    }
+    case "half": {  // front half = days 1-15, back half = 16 to month end
+      const front = dd <= 15, last = new Date(utc(y, m + 1, 0)).getUTCDate();
+      const start = utc(y, m, front ? 1 : 16), end = utc(y, m, front ? 15 : last);
+      return { key: start, label: `${MONTHS[m]} ${y} · ${front ? "FH" : "BH"}`,
+               sub: `${front ? "01–15" : `16–${last}`} ${MONTHS[m]}`, start, end };
+    }
+    case "month": {
+      const start = utc(y, m, 1), end = utc(y, m + 1, 0);
+      return { key: start, label: `${MONTHS[m]} ${y}`, sub: `${new Date(end).getUTCDate()} days`, start, end };
+    }
+    case "quarter": {
+      const q = Math.floor(m / 3), start = utc(y, q * 3, 1), end = utc(y, q * 3 + 3, 0);
+      return { key: start, label: `Q${q + 1} ${y}`, sub: `${MONTHS[q * 3]}–${MONTHS[q * 3 + 2]}`, start, end };
+    }
+    default:
+      return { key: utc(y, 0, 1), label: `${y}`, sub: "Jan–Dec", start: utc(y, 0, 1), end: utc(y, 11, 31) };
+  }
+}
+
+function rangeBounds() {
+  if (state.range === "custom") return [state.from ?? FIRST, state.to ?? LAST];
+  const r = RANGES.find(x => x.id === state.range);
+  if (r.id === "ALL") return [FIRST, LAST];
+  const last = new Date(LAST);
+  if (r.id === "YTD") return [utc(last.getUTCFullYear(), 0, 1), LAST];
+  const from = utc(last.getUTCFullYear(), last.getUTCMonth() - r.months, last.getUTCDate()) + DAY_MS;
+  return [Math.max(from, FIRST), LAST];
+}
+
+// ---------------------------------------------------------------- aggregation
+function aggregate(idx, base) {
+  const vals = {}, est = {}, cln = {};
+  for (const c of COLS) {
+    if (c.total) continue;
+    const arr = DATA.values[c.key];
+    if (c.pct) {  // stock: end-of-period value
+      let v = null;
+      for (const i of idx) if (arr[i] != null) v = arr[i];
+      vals[c.key] = v;
+    } else {
+      let sum = 0, n = 0;
+      for (const i of idx) if (arr[i] != null) { sum += arr[i]; n++; }
+      vals[c.key] = n ? (state.mode === "avg" ? sum / n : sum) : null;
+    }
+    if (ESTIMATED[c.key]) {
+      const flags = DATA.estimated[ESTIMATED[c.key][0]];
+      est[c.key] = idx.reduce((a, i) => a + flags[i], 0);
+    }
+    cln[c.key] = idx.reduce((a, i) => a + (DATA.cleaned[i] && DATA.cleaned[i].cols.includes(c.key) ? 1 : 0), 0);
+  }
+  for (const [key, [plus, minus]] of Object.entries(TOTALS)) {
+    const parts = plus.concat(minus).map(k => vals[k]);
+    vals[key] = parts.every(v => v == null) ? null
+      : plus.reduce((a, k) => a + (vals[k] ?? 0), 0) - minus.reduce((a, k) => a + (vals[k] ?? 0), 0);
+  }
+  return { ...base, n: idx.length, idx, vals, est, cln };
+}
+
+function buildRows() {
+  const [from, to] = rangeBounds();
+  const map = new Map();
+  for (const d of days) {
+    if (d.t < from || d.t > to) continue;
+    const p = periodOf(d.t);
+    if (!map.has(p.key)) map.set(p.key, { ...p, idx: [] });
+    map.get(p.key).idx.push(d.i);
+  }
+  rows = [...map.values()].map(p => aggregate(p.idx, p));
+  const dir = state.sortDir;
+  rows.sort((a, b) => {
+    if (state.sortKey === "date") return dir * (a.start - b.start);
+    const va = a.vals[state.sortKey], vb = b.vals[state.sortKey];
+    if (va == null) return 1; if (vb == null) return -1;
+    return dir * (va - vb);
+  });
+}
+
+// ---------------------------------------------------------------- day tags (data-derived)
+function quantile(values, q) {
+  const v = values.filter(x => x != null).sort((a, b) => a - b);
+  if (!v.length) return null;
+  return v[Math.min(v.length - 1, Math.floor(q * (v.length - 1)))];
+}
+const PEAKS = [
+  ["LDZ_Demand", "LDZ peak", "red"], ["GasToPower", "Peak G2P", "red"],
+  ["Storage_With", "Withdrawal peak", "blue"], ["Storage_Inj", "Injection peak", "blue"],
+].map(([key, text, cls]) => ({ key, text, cls, limit: quantile(DATA.values[key], 0.98) }));
+
+function dayTag(i) {
+  if (DATA.cleaned[i]) return { text: "Interpolated", cls: "violet" };
+  for (const p of PEAKS) if (DATA.values[p.key][i] >= p.limit) return { text: p.text, cls: p.cls };
+  return null;
+}
+
+// ---------------------------------------------------------------- formatting & colour
+const nf0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// quarterly / yearly totals are shown in TWh so the numbers fit the columns
+const inTWh = () => state.mode === "total" && (state.view === "quarter" || state.view === "year");
+const unitLabel = () => state.mode === "avg" ? "GWh/d" : inTWh() ? "TWh" : "GWh";
+const shown = v => inTWh() ? Math.round(v / 100) / 10 : Math.round(v);  // value as displayed (rounded)
+function fmt(c, v) {
+  if (v == null) return "–";
+  if (c.pct) return nf1.format(v) + "%";
+  const r = shown(v), body = inTWh() ? nf1.format(Math.abs(r)) : nf0.format(Math.abs(r));
+  if (r === 0) return "0";
+  if (c.signed) return (r > 0 ? "+" : "−") + body;
+  return (r < 0 ? "−" : "") + body;
+}
+
+function scales() {
+  const out = {};
+  for (const c of COLS) {
+    const v = rows.map(r => r.vals[c.key]).filter(x => x != null);
+    if (!v.length) continue;
+    if (c.signed) out[c.key] = { m: quantile(v.map(Math.abs), 0.98) || 1 };
+    else out[c.key] = { lo: quantile(v, 0.02), hi: quantile(v, 0.98) };
+  }
+  return out;
+}
+function cellStyle(c, v, sc) {
+  const k = HEAT[state.heat].k;
+  if (!k || v == null || !sc) return "";
+  if (c.signed) {
+    if (shown(v) === 0) return "";
+    const t = Math.min(1, Math.abs(v) / sc.m);
+    const color = c.neutral ? `--${c.group}` : v > 0 ? "--pos" : "--neg";
+    return `background:rgba(var(${color}),${(k * (0.03 + (c.neutral ? 0.42 : 0.3) * t)).toFixed(3)})`;
+  }
+  const span = sc.hi - sc.lo;
+  const t = span > 0 ? Math.min(1, Math.max(0, (v - sc.lo) / span)) : 0;
+  return `background:rgba(var(--${c.group}),${(k * (0.03 + 0.42 * t)).toFixed(3)})`;
+}
+
+// ---------------------------------------------------------------- render
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
+function renderHead() {
+  $("cols").innerHTML = `<col class="c-tl">` + COLS.map(c => c.width ? `<col style="width:${c.width}px">` : "<col>").join("");
+  const r1 = GROUPS.map(g => {
+    const n = COLS.filter(c => c.group === g.id).length;
+    return `<th class="grp ${g.id} gstart" colspan="${n}">${g.title}${g.unit ? ` (${unitLabel()})` : ""}</th>`;
+  }).join("");
+  const subs = [];
+  COLS.forEach((c, j) => {
+    const prev = subs[subs.length - 1];
+    if (prev && prev.sub === c.sub && prev.group === c.group) prev.n++;
+    else subs.push({ sub: c.sub, group: c.group, n: 1, first: j === 0 || COLS[j - 1].group !== c.group });
+  });
+  const r2 = subs.map(s => `<th class="sub ${s.first ? "gstart" : ""}" colspan="${s.n}">${s.sub}</th>`).join("");
+  const arrow = key => state.sortKey === key ? `<span class="arrow">${state.sortDir > 0 ? "▲" : "▼"}</span>` : "";
+  const r3 = COLS.map((c, j) => {
+    const first = j === 0 || COLS[j - 1].group !== c.group;
+    const sorted = state.sortKey === c.key;
+    return `<th class="col ${first ? "gstart" : ""} ${sorted ? "sorted" : ""} ${c.total ? `total ${c.group}` : ""} ${c.early ? "narrow-early" : ""}" data-key="${c.key}" title="${esc(c.full)}"
+      aria-sort="${sorted ? (state.sortDir > 0 ? "ascending" : "descending") : "none"}">${
+        c.short ? `<span class="long">${c.label}</span><span class="short">${c.short}</span>` : c.label}${arrow(c.key)}</th>`;
+  }).join("");
+  const dateLabel = state.view === "day" ? "Date" : "Period";
+  $("head").innerHTML =
+    `<tr class="r1"><th class="corner t" rowspan="2">TIMELINE</th>${r1}</tr>` +
+    `<tr class="r2">${r2}</tr>` +
+    `<tr class="r3"><th class="corner s" data-key="date" aria-sort="${state.sortKey === "date" ? (state.sortDir > 0 ? "ascending" : "descending") : "none"}">${dateLabel} ${arrow("date") || ""}</th>${r3}</tr>`;
+}
+
+function renderBody() {
+  if (!rows.length) { $("body").innerHTML = `<tr><td class="empty" colspan="${COLS.length + 1}">No data in this range.</td></tr>`; return; }
+  const sc = scales();
+  const html = rows.map((r, ri) => {
+    let sub = esc(r.sub), tag = null;
+    const length = Math.round((r.end - r.start) / DAY_MS) + 1;
+    if (state.view === "day") tag = dayTag(r.idx[0]);
+    else if (r.n < length) tag = { text: `${r.n}/${length} d`, cls: "amber" };
+    if (tag && state.view === "month") sub = `<span class="tag amber">partial · ${tag.text}</span>`;
+    else if (tag) sub = `${sub} · <span class="tag ${tag.cls}">${tag.text}</span>`;
+    const rowTitle = state.view !== "day" && r.n < length ? ` title="Partial period: ${r.n} of ${length} days in range"` : "";
+    const cells = COLS.map((c, j) => {
+      const v = r.vals[c.key];
+      const first = j === 0 || COLS[j - 1].group !== c.group;
+      const cls = ["num"];
+      if (first) cls.push("gstart");
+      if (c.total) cls.push("total", c.group);
+      if (v == null) cls.push("na");
+      else if (c.signed && !c.neutral && shown(v) !== 0) cls.push(v > 0 ? "pos" : "neg");
+      else if (shown(v) === 0 && !c.pct) cls.push("zero");
+      const notes = [];
+      let marks = "";
+      if (r.est[c.key]) { marks += `<i class="mk est"></i>`; notes.push(`${ESTIMATED[c.key][1]}: ${r.est[c.key]}/${r.n} day(s)`); }
+      if (r.cln[c.key]) {
+        marks += `<i class="mk cln"></i>`;
+        notes.push(state.view === "day" ? DATA.cleaned[r.idx[0]].text : `interpolated on ${r.cln[c.key]} day(s)`);
+      }
+      const title = notes.length ? ` title="${esc(c.full + " — " + notes.join(" | "))}"` : "";
+      return `<td class="${cls.join(" ")}" style="${cellStyle(c, v, sc[c.key])}"${title}>${marks}${fmt(c, v)}</td>`;
+    }).join("");
+    return `<tr data-r="${ri}"><td class="tl"${rowTitle}><div class="lbl">${esc(r.label)}</div><div class="sub">${sub}</div></td>${cells}</tr>`;
+  }).join("");
+  $("body").innerHTML = html;
+}
+
+function renderControls() {
+  const seg = (el, items, current, attr) => {
+    $(el).innerHTML = items.map(x => `<button type="button" data-${attr}="${x.id}" aria-pressed="${x.id === current}">${x.label ?? x.id}</button>`).join("");
+  };
+  seg("views", VIEWS, state.view, "view");
+  seg("ranges", RANGES, state.range, "range");
+  seg("modes", [{ id: "avg", label: "Avg per day" }, { id: "total", label: "Total" }], state.mode, "mode");
+  seg("heats", HEAT.map((h, i) => ({ id: i, label: h.label })), state.heat, "heat");
+  const [from, to] = rangeBounds();
+  $("from").value = iso(from); $("to").value = iso(to);
+  $("from").min = $("to").min = iso(FIRST); $("from").max = $("to").max = iso(LAST);
+}
+
+// the view is kept in the URL (#view=month&range=3Y...) so it can be bookmarked
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (VIEWS.some(v => v.id === p.get("view"))) state.view = p.get("view");
+  if (RANGES.some(r => r.id === p.get("range"))) state.range = p.get("range");
+  if (p.get("from") && p.get("to")) {
+    const f = Date.parse(p.get("from") + "T00:00:00Z"), t = Date.parse(p.get("to") + "T00:00:00Z");
+    if (!Number.isNaN(f) && !Number.isNaN(t)) { state.range = "custom"; state.from = f; state.to = t; }
+  }
+  if (["avg", "total"].includes(p.get("mode"))) state.mode = p.get("mode");
+  if (p.has("heat") && HEAT[+p.get("heat")]) state.heat = +p.get("heat");
+}
+function writeHash() {
+  const p = new URLSearchParams({ view: state.view, mode: state.mode, heat: state.heat });
+  if (state.range === "custom") { p.set("from", iso(state.from)); p.set("to", iso(state.to)); }
+  else p.set("range", state.range);
+  history.replaceState(null, "", "#" + p.toString());
+}
+
+function render() {
+  writeHash();
+  buildRows();
+  renderControls();
+  renderHead();
+  renderBody();
+}
+
+// ---------------------------------------------------------------- events
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-view], button[data-range], button[data-mode], button[data-heat]");
+  if (b) {
+    if (b.dataset.view) {
+      state.view = b.dataset.view;
+      if (state.range !== "custom") state.range = VIEWS.find(v => v.id === state.view).range;
+    }
+    if (b.dataset.range) state.range = b.dataset.range;
+    if (b.dataset.mode) state.mode = b.dataset.mode;
+    if (b.dataset.heat) state.heat = +b.dataset.heat;
+    render();
+    return;
+  }
+  const th = e.target.closest("th[data-key]");
+  if (th) {
+    const key = th.dataset.key;
+    if (state.sortKey === key) state.sortDir *= -1;
+    else { state.sortKey = key; state.sortDir = -1; }
+    render();
+  }
+});
+// sidebar: open by default on wide screens, the user's choice is remembered
+function setCollapsed(on, remember) {
+  $("app").classList.toggle("collapsed", on);
+  $("collapse").textContent = on ? "»" : "«";
+  $("collapse").title = on ? "Show filters" : "Hide filters";
+  $("collapse").setAttribute("aria-label", $("collapse").title);
+  if (remember) try { localStorage.setItem("ttf-sidebar", on ? "closed" : "open"); } catch (err) { /* storage blocked */ }
+}
+let savedSidebar = null;
+try { savedSidebar = localStorage.getItem("ttf-sidebar"); } catch (err) { /* storage blocked */ }
+setCollapsed(savedSidebar ? savedSidebar === "closed" : innerWidth < 1500, false);
+$("collapse").addEventListener("click", () => setCollapsed(!$("app").classList.contains("collapsed"), true));
+$("rail").addEventListener("click", () => setCollapsed(false, true));
+for (const id of ["from", "to"]) {
+  $(id).addEventListener("change", () => {
+    const f = Date.parse($("from").value + "T00:00:00Z"), t = Date.parse($("to").value + "T00:00:00Z");
+    if (Number.isNaN(f) || Number.isNaN(t)) return;
+    state.range = "custom"; state.from = Math.min(f, t); state.to = Math.max(f, t);
+    render();
+  });
+}
+$("export").addEventListener("click", () => {
+  const head = ["Period", "Start", "End", "Days", ...COLS.map(c => c.key)];
+  const lines = [head.join(",")].concat(rows.map(r => [
+    `"${r.label}"`, iso(r.start), iso(r.end), r.n,
+    ...COLS.map(c => r.vals[c.key] == null ? "" : r.vals[c.key].toFixed(2)),
+  ].join(",")));
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const a = Object.assign(document.createElement("a"), {
+    href: URL.createObjectURL(blob), download: `ttf_gas_balance_${state.view}_${state.mode}.csv` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+readHash();
+render();
+
+}
+
+(async function bootstrap() {
+  try {
+    let data = window.__TTF_BALANCE_DATA__ || null;
+    if (!data) {
+      const url = new URL("./balance.json", window.location.href);
+      const resp = await fetch(url.toString(), { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading balance.json`);
+      data = await resp.json();
+    }
+    initDashboard(data);
+  } catch (err) {
+    const body = document.getElementById("body");
+    if (body) {
+      body.innerHTML = `<tr><td class="load-banner" colspan="21">Failed to load balance.json (${err.message}). Run <code>ttf-gas build-site</code> or serve this folder over HTTP.</td></tr>`;
+    }
+    const text = document.getElementById("status-text");
+    if (text) text.textContent = "Data load error";
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}Daily Morning Brief{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+{% endblock %}
+
+{% block content %}
+{% set tp = brief.trade_pitch or {} %}
+<section class="desk-hero">
+  <div>
+    <div class="desk-kicker">Daily Institutional Note · 06:45 UTC Pipeline</div>
+    <h1>Daily TTF Morning Gas Brief</h1>
+    <p>
+      Automated trading-desk morning summary covering the live TTF Market Strip, deterministic
+      Top 3 Overnight Movers, 2×2 core model diagnostic grid, and 10 MW VaR-sized Trade Pitch.
+    </p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill {% if brief.pandera_verified %}verified{% else %}warn{% endif %}">
+      <span class="dot" aria-hidden="true"></span>
+      <span>Balance {{ brief.as_of_balance_date or '—' }} · Curve {{ brief.as_of_curve_date or '—' }}</span>
+    </span>
+    <div class="btn-row">
+      {% if pdf_available %}
+      <a class="desk-btn primary" href="./morning_brief.pdf" target="_blank" rel="noopener">Download 1-Page Typst PDF ↓</a>
+      {% else %}
+      <span class="pill accent">Typst PDF compiled in Quarto / GitHub Actions</span>
+      {% endif %}
+      <a class="desk-btn" href="../data/desk_brief_latest.json" target="_blank" rel="noopener">Raw JSON</a>
+    </div>
+  </div>
+</section>
+
+<div class="section-title">
+  <span>1 · Market Strip</span>
+  <span class="meta">MWh-Weighted CET/CEST Curve &amp; GTS Physical Balance</span>
+</div>
+
+<div class="desk-table-wrap">
+  <table class="desk-table">
+    <thead>
+      <tr>
+        <th>Benchmark / Physical Metric</th>
+        <th class="num">Latest Level</th>
+        <th>Unit</th>
+        <th>Desk Context</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in brief.strip_table_rows %}
+      <tr>
+        <td><strong>{{ row.contract }}</strong></td>
+        <td class="num">{{ row.level }}</td>
+        <td class="mono">{{ row.unit }}</td>
+        <td style="color:var(--ink-2);">{{ row.note }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="section-title">
+  <span>2 · Top 3 Overnight Movers</span>
+  <span class="meta">Deterministic 30-Day σ Ranking Across Flows &amp; Curve</span>
+</div>
+
+<section class="mover-list">
+  {% for mv in brief.top_movers %}
+  <article class="mover-card">
+    <div class="mover-rank">#{{ mv.rank }} · {{ mv.category }}</div>
+    <div class="mover-title">{{ mv.metric }}</div>
+    <div class="mover-delta {% if mv.direction == 'up' %}pos{% elif mv.direction == 'down' %}neg{% endif %}">
+      {{ mv.delta_str }}
+    </div>
+    <div class="mover-note">{{ mv.commentary }}</div>
+  </article>
+  {% else %}
+  <article class="mover-card">
+    <div class="mover-note">Insufficient daily history to rank movers.</div>
+  </article>
+  {% endfor %}
+</section>
+
+<div class="section-title">
+  <span>3 · Core 2×2 Desk Diagnostic Grid</span>
+  <span class="meta">Weather Demand · Storage MC · Fuel Switching · Curve Optionality</span>
+</div>
+
+<section class="grid-2">
+  {% for stem, title in [
+    ('model1_weather_demand', 'Model 1 · Weather-Normalized Demand & 15d Shock'),
+    ('model2_storage_mc', 'Model 2 · EoW / EoS Storage Monte Carlo'),
+    ('model3_fuel_switching', 'Model 3 · Coal-to-Gas Switching Corridor'),
+    ('model4_curve_storage_opt', 'Model 4 · Fixed-Delivery Curve & Storage Option')
+  ] %}
+  <div class="desk-card" style="padding:0.9rem;">
+    <h3 style="margin-bottom:0.55rem;">{{ title }}</h3>
+    <div class="plotly-host compact brief-plot" data-fig="./figures/{{ stem }}.json">
+      <div class="chart-fallback">
+        <div class="mono" style="color:var(--accent);">Loading {{ stem }}.json…</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<div class="section-title">
+  <span>4 · Structured Desk Trade Pitch</span>
+  <span class="meta">10 MW Risk-Sized Expression · Strictly Deterministic</span>
+</div>
+
+<section class="pitch-card">
+  <div class="pitch-header">
+    <div>
+      <div class="desk-kicker">{{ tp.instrument }}</div>
+      <h2 style="margin:0;">{{ tp.title }}</h2>
+    </div>
+    <span class="pill accent">{{ tp.bias }}</span>
+  </div>
+
+  <p style="color:var(--ink); margin-top:0;">{{ tp.rationale }}</p>
+
+  <div class="pitch-metrics">
+    <div class="pitch-metric">
+      <div class="k">Entry</div>
+      <div class="v">{{ tp.entry }}</div>
+    </div>
+    <div class="pitch-metric">
+      <div class="k">Target</div>
+      <div class="v pos">{{ tp.target }}</div>
+    </div>
+    <div class="pitch-metric">
+      <div class="k">Stop</div>
+      <div class="v neg">{{ tp.stop }}</div>
+    </div>
+    <div class="pitch-metric">
+      <div class="k">10 MW 1d 95% VaR</div>
+      <div class="v warn-txt">
+        {% if tp.var_10mw_95_eur is number %}€{{ "{:,.0f}".format(tp.var_10mw_95_eur) }}{% else %}{{ tp.var_10mw_95_eur }}{% endif %}
+      </div>
+    </div>
+    <div class="pitch-metric">
+      <div class="k">10 MW 1d 99% VaR</div>
+      <div class="v">
+        {% if tp.var_10mw_99_eur is number %}€{{ "{:,.0f}".format(tp.var_10mw_99_eur) }}{% else %}{{ tp.var_10mw_99_eur }}{% endif %}
+      </div>
+    </div>
+    <div class="pitch-metric">
+      <div class="k">Horizon</div>
+      <div class="v" style="font-size:0.86rem;">{{ tp.horizon }}</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div>
+      <h3>Key Catalysts</h3>
+      <ul style="color:var(--ink-2); padding-left:1.15rem; margin:0;">
+        {% for c in tp.catalysts %}
+        <li>{{ c }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h3>Invalidation Criteria</h3>
+      <ul style="color:var(--ink-2); padding-left:1.15rem; margin:0;">
+        {% for inv in tp.invalidation %}
+        <li>{{ inv }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="desk-card" style="margin-top:1.25rem;">
+  <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; font: 0.8rem var(--mono); color: var(--ink-2);">
+    <span>
+      <strong>Pandera Audit Gate:</strong>
+      {% if brief.pandera_verified %}PASSED{% else %}LOCAL / SAMPLE BUILD{% endif %}
+      · Max Balance Residual: {{ "%.4f"|format(brief.max_balance_residual_gwh or 0.0) }} GWh/d
+    </span>
+    <span>
+      Rows: {{ brief.row_count or 0 }} · Mode: {{ brief.source_mode or 'gold' }} · Generated: {{ brief.generated_utc or '—' }}
+    </span>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.addEventListener("load", async () => {
+  const hosts = document.querySelectorAll(".brief-plot");
+  for (const host of hosts) {
+    const figUrl = host.dataset.fig;
+    try {
+      const resp = await fetch(figUrl, { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const fig = await resp.json();
+      if (!window.Plotly) throw new Error("Plotly unavailable offline");
+      host.innerHTML = "";
+      const layout = Object.assign(
+        {
+          paper_bgcolor: "#0f172a",
+          plot_bgcolor: "#0b1120",
+          font: { color: "#e2e8f0", size: 11, family: "Inter, sans-serif" },
+          margin: { l: 48, r: 18, t: 32, b: 36 },
+          height: 300,
+        },
+        fig.layout || {}
+      );
+      await window.Plotly.newPlot(host, fig.data || [], layout, {
+        responsive: true,
+        displaylogo: false,
+      });
+    } catch (_) {
+      host.innerHTML = `
+        <div class="chart-fallback">
+          <div style="font-weight:600;">Chart Staged on Model Run</div>
+          <div style="font-size:0.82rem;">Run <code>ttf-gas model &amp;&amp; ttf-gas build-site</code> to embed <code>${figUrl}</code>.</div>
+        </div>`;
+    }
+  }
+});
+</script>
+{% endblock %}

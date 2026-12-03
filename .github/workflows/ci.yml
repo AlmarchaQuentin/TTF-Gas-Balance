@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+      - "feat/**"
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test-demo:
+    name: Lint, Test & Offline Demo (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install package and dev dependencies
+        run: uv sync --python 3.12 --extra dev
+
+      - name: Lint with Ruff
+        run: uv run ruff check src/ tests/
+
+      - name: Run pytest suite
+        run: uv run pytest -v
+
+      - name: Run offline zero-key demo
+        run: uv run ttf-gas demo
+
+      - name: Build sample static portal
+        run: uv run ttf-gas build-site --sample
+
+      - name: Verify data/sample/ size budget (< 250 KB)
+        shell: bash
+        run: |
+          TOTAL_BYTES=$(python3 -c "import pathlib; print(sum(p.stat().st_size for p in pathlib.Path('data/sample').rglob('*') if p.is_file()))")
+          echo "data/sample/ total size: ${TOTAL_BYTES} bytes"
+          if [ "${TOTAL_BYTES}" -ge 256000 ]; then
+            echo "ERROR: data/sample/ exceeds 250 KB budget (${TOTAL_BYTES} >= 256000 bytes)"
+            exit 1
+          fi
