@@ -1,0 +1,97 @@
+# ENTSO-G Physical Point Classification, Operators, Structural Breaks & CHP G2P Calibration
+# Externalized from legacy pipeline/extraction/common.py and gas_to_power_efficiency.md.
+#
+# IMPORTANT: POINT_GROUPS evaluation is order-sensitive (first match wins).
+# `Storage_DE` MUST appear BEFORE `DE` because "Vlieghuis (NL) / Kalle (DE)" is a
+# German storage connected to the GTS grid, not a border interconnection.
+
+excluded_prefixes:
+  - "VIP"
+  - "Zone "
+
+excluded_substrings:
+  - "Julianadorp"
+
+point_groups:
+  Storage_DE:
+    - "Epe (DE)"
+    - "Etzel (DE)"
+    - "Jemgum (DE)"
+    - "ttermoor"
+    - "Kalle (DE)"
+  NO:
+    - "Emden (EPT1)"
+    - "Emden (NPT)"
+  DE:
+    - "Bocholtz"
+    - "Bunde (DE) / Oude Statenzijl"
+    - "Dinxperlo"
+    - "Haanrade"
+    - "Tegelen"
+    - "Vlieghuis"
+    - "Winterswijk"
+    - "Zevenaar"
+  BE:
+    - "'s Gravenvoeren"
+    - "Hilvarenbeek"
+    - "Poppel (BE)"
+    - "Zandvliet"
+    - "Zelzate"
+  UK:
+    - "Bacton (BBL)"
+  Production:
+    - "Production (NL)"
+  Production_Green:
+    - "Production Green Gas"
+  LNG:
+    - "Gate Terminal"
+    - "Eems Energy Terminal"
+  Storage_NL:
+    - "Alkmaar"
+    - "Bergermeer"
+    - "Grijpskerk"
+    - "Norg"
+    - "Zuidwending"
+  LDC:
+    - "Local Distribution Companies"
+  # GTS split consumer metering on 2022-07-01:
+  #   before 2022-07-01: aggregate Industrial_Total (industry + power + PDC)
+  #   from   2022-07-01: separate Industrial (H/L) and Power (H/L)
+  Industrial:
+    - "Industrial Consumers H-gas"
+    - "Industrial Consumers L-gas"
+  Power:
+    - "Industrial Consumers Power"
+  Industrial_Total:
+    - "Industrial Consumers (NL)"
+    - "Private Distribution Companies"
+    - "Power Distribution Companies"
+
+operators:
+  NL-TSO-0001: "GTS"
+  UK-TSO-0004: "BBL"
+
+archive_operators:
+  "Gasunie Transport Services B.V.": "GTS"
+  "BBL company": "BBL"
+
+structural_breaks:
+  balance_start: "2016-01-01"
+  entsog_api_start: "2021-01-01"
+  gts_consumer_split: "2022-07-01"
+
+# 12 monthly CHP Gas-to-Power implied efficiency calibration factors
+# Calibrated on 2022-07 to 2026-11 overlap of ENTSO-E B04 (GWh_e) / ENTSO-G Power (GWh_th).
+chp_g2p_monthly_efficiency:
+  1: 0.498
+  2: 0.501
+  3: 0.503
+  4: 0.486
+  5: 0.512
+  6: 0.511
+  7: 0.529
+  8: 0.535
+  9: 0.523
+  10: 0.515
+  11: 0.494
+  12: 0.498

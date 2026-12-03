@@ -1,0 +1,134 @@
+# External data sources, API endpoints, rate limits, incremental window & weather hub weights.
+
+timezone: "Europe/Amsterdam"
+gas_day_start_hour: 6
+
+incremental:
+  lookback_days: 7
+  default_start: "2016-01-01"
+
+http:
+  max_attempts: 5
+  base_wait_seconds: 1.5
+  max_wait_seconds: 60.0
+  default_timeout_seconds: 60.0
+
+countries:
+  storage_eu:
+    - "EU"
+    - "NL"
+    - "DE"
+    - "FR"
+    - "BE"
+    - "IT"
+    - "AT"
+    - "UA"
+
+sources:
+  entsog:
+    base_url: "https://transparency.entsog.eu/api/v1"
+    timeout_seconds: 120.0
+    archive_timeout_seconds: 900.0
+    rate_limit_rps: 2.0
+    chunk_days: 15
+    description: "ENTSOG Transparency Platform physical flows (GTS & BBL)"
+
+  gie_agsi:
+    base_url: "https://agsi.gie.eu/api"
+    timeout_seconds: 60.0
+    rate_limit_rps: 2.0
+    page_size: 300
+    auth_header: "x-key"
+    auth_env: "GIE_API_KEY"
+    description: "GIE AGSI+ European gas storage inventory, injection & withdrawal"
+
+  gie_alsi:
+    base_url: "https://alsi.gie.eu/api"
+    timeout_seconds: 60.0
+    rate_limit_rps: 2.0
+    page_size: 300
+    auth_header: "x-key"
+    auth_env: "GIE_API_KEY"
+    description: "GIE ALSI European LNG terminal sendout & inventory"
+
+  entsoe:
+    base_url: "https://web-api.tp.entsoe.eu/api"
+    timeout_seconds: 60.0
+    auth_env: "ENTSOE_API_KEY"
+    country_code: "NL"
+    psr_type_gas: "B04"
+    description: "ENTSO-E Transparency Platform hourly/15-min generation per type"
+
+  nlog:
+    base_url: "https://www.nlog.nl/nlog-mapviewer-api/rest"
+    timeout_seconds: 300.0
+    description: "NLOG Dutch onshore/offshore monthly gas production field statistics"
+
+  open_meteo:
+    archive_url: "https://archive-api.open-meteo.com/v1/archive"
+    forecast_url: "https://api.open-meteo.com/v1/forecast"
+    ensemble_url: "https://ensemble-api.open-meteo.com/v1/ensemble"
+    timeout_seconds: 45.0
+    rate_limit_rps: 3.0
+    hdd_base_c: 18.0
+    cdd_base_c: 22.0
+    description: "Open-Meteo historical ERA5 & 15-day ECMWF/GFS weather forecasts"
+
+  eia:
+    base_url: "https://api.eia.gov/v2"
+    timeout_seconds: 45.0
+    auth_env: "EIA_API_KEY"
+    description: "U.S. EIA Open Data v2 (Henry Hub & U.S. LNG feedgas)"
+
+  fred:
+    base_url: "https://api.stlouisfed.org/fred"
+    timeout_seconds: 45.0
+    auth_env: "FRED_API_KEY"
+    description: "Federal Reserve Economic Data (macro & energy benchmarks)"
+
+  yfinance:
+    tickers:
+      ttf_front: "TTF=F"
+      henry_hub: "NG=F"
+      brent: "BZ=F"
+      eurusd: "EURUSD=X"
+    description: "Yahoo Finance daily futures & FX proxies"
+
+# Population-weighted North-West Europe (NWE) weather hubs for HDD/temperature demand models
+nwe_weather_hubs:
+  - name: "De Bilt (NL)"
+    country: "NL"
+    lat: 52.10
+    lon: 5.18
+    weight: 0.30
+    nl_weight: 0.65
+  - name: "Rotterdam (NL)"
+    country: "NL"
+    lat: 51.92
+    lon: 4.48
+    weight: 0.15
+    nl_weight: 0.35
+  - name: "Dusseldorf (DE)"
+    country: "DE"
+    lat: 51.23
+    lon: 6.78
+    weight: 0.20
+    nl_weight: 0.00
+  - name: "Frankfurt (DE)"
+    country: "DE"
+    lat: 50.11
+    lon: 8.68
+    weight: 0.15
+    nl_weight: 0.00
+  - name: "Brussels (BE)"
+    country: "BE"
+    lat: 50.85
+    lon: 4.35
+    weight: 0.10
+    nl_weight: 0.00
+  - name: "Paris (FR)"
+    country: "FR"
+    lat: 48.86
+    lon: 2.35
+    weight: 0.10
+    nl_weight: 0.00
