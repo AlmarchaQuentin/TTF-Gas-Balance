@@ -87,7 +87,7 @@ def fetch_gie_paginated(
     *,
     page_size: int = 300,
     timeout: float = 60.0,
-    empty_page_retries: int = 4,
+    empty_page_retries: int = 2,
 ) -> list[dict[str, Any]]:
     """Fetch all paginated rows from GIE AGSI+ or ALSI+ for a single country or EU aggregate."""
     headers = {"x-key": api_key}
@@ -117,7 +117,7 @@ def fetch_gie_paginated(
             if isinstance(payload, dict) and payload.get("data"):
                 page_rows = list(payload["data"])
                 break
-            time.sleep(min(2.0 * (attempt + 1), 10.0))
+            time.sleep(min(1.5 * (attempt + 1), 4.0))
         if not page_rows:
             logger.warning(
                 "GIE %s (%s): page %d remained empty; continuing.",
@@ -352,6 +352,7 @@ def extract_gie(
     existing_alsi = (
         store.read("bronze", "lng_alsi_eu") if store.exists("bronze", "lng_alsi_eu") else None
     )
+    alsi_default_start = "2023-01-01" if incremental else default_start
     alsi_frames: list[pd.DataFrame] = []
     for country in alsi_countries:
         start_d, end_d = _country_window(
@@ -359,7 +360,7 @@ def extract_gie(
             country,
             incremental=incremental,
             lookback_days=lookback_days,
-            default_start=default_start,
+            default_start=alsi_default_start,
         )
         try:
             raw_rows = fetch_gie_paginated(

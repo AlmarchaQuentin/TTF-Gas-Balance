@@ -310,11 +310,20 @@ def extract_entsoe(
         if store.exists("silver", "power_fundamentals_daily")
         else None
     )
+    if incremental and (existing_power is None or existing_power.empty):
+        # Fast cold-start bootstrap in incremental mode (last 180d); use --full for 2021+ backfill
+        bootstrap_start = (
+            pd.Timestamp.now(tz=tz).normalize() - pd.Timedelta(days=180)
+        ).strftime("%Y-%m-%d")
+        effective_default = bootstrap_start
+    else:
+        effective_default = default_start
+
     start_date, end_date = compute_incremental_window(
         existing_power if incremental else None,
         date_col="Date",
         lookback_days=lookback_days,
-        default_start=default_start,
+        default_start=effective_default,
         tz=tz,
     )
 
